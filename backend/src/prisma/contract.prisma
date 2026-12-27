@@ -7,7 +7,15 @@ capabilities {
 
 enum HouseholdRole {
   OWNER
+  ADMIN
   MEMBER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  LEFT
+  REMOVED
 }
 
 enum TaskStatus {
@@ -60,11 +68,25 @@ model HouseholdMember {
   householdId String
   userId      String
   role        HouseholdRole @default(MEMBER)
+  status      MembershipStatus @default(ACTIVE)
+  joinedAt    TimestamptzString?
+  endedAt     TimestamptzString?
+  updatedAt   DateTime(as: string) @default(now()) @onUpdate(now())
 
   household Household @relation(fields: [householdId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
 
+  createdTasks   Task[] @relation("TaskCreatorMembership")
+  assignedTasks  Task[] @relation("TaskAssigneeMembership")
+  createdRewards Reward[]
+  points         HouseholdPoints[]
+
   @@unique([householdId, userId])
+  @@index([householdId], unique: true,
+    where: sql`"role" = 'OWNER' AND "status" = 'ACTIVE'`,
+    name: "HouseholdMember_one_active_owner")
+  @@check(expression: sql`"role" <> 'OWNER' OR "status" = 'ACTIVE'`,
+    name: "HouseholdMember_owner_must_be_active")
 }
 
 model Task {
@@ -86,6 +108,14 @@ model Task {
   household Household @relation(fields: [householdId], references: [id])
   creator   User      @relation("TaskCreator", fields: [createdBy], references: [id])
   assignee  User      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  creatorMembership HouseholdMember @relation("TaskCreatorMembership",
+    fields: [householdId, createdBy],
+    references: [householdId, userId],
+    onDelete: Restrict)
+  assigneeMembership HouseholdMember @relation("TaskAssigneeMembership",
+    fields: [householdId, assigneeId],
+    references: [householdId, userId],
+    onDelete: Restrict)
 }
 
 model Reward {
@@ -97,6 +127,9 @@ model Reward {
   createdBy   String
 
   household Household @relation(fields: [householdId], references: [id])
+  creator   HouseholdMember @relation(fields: [householdId, createdBy],
+    references: [householdId, userId],
+    onDelete: Restrict)
 }
 
 model HouseholdPoints {
@@ -107,6 +140,9 @@ model HouseholdPoints {
 
   household Household @relation(fields: [householdId], references: [id])
   user      User      @relation(fields: [userId], references: [id])
+  member    HouseholdMember @relation(fields: [householdId, userId],
+    references: [householdId, userId],
+    onDelete: Restrict)
 
   @@unique([householdId, userId])
 }

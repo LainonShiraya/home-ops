@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13'>;
+  StorageHashBase<'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49'>;
 export type ExecutionHash =
-  ExecutionHashBase<'fcce564690305131340f636d35a1e7df281c5eac2326a3d6da87ddf103a99c93'>;
+  ExecutionHashBase<'b20af5f1315aed8487bdc75829eb66fa3ce89ad446d0ff9b4fb967b68c5aceff'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -294,7 +294,14 @@ type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
       readonly HouseholdMember: {
-        readonly role: { readonly output: 'OWNER' | 'MEMBER'; readonly input: 'OWNER' | 'MEMBER' };
+        readonly role: {
+          readonly output: 'OWNER' | 'ADMIN' | 'MEMBER';
+          readonly input: 'OWNER' | 'ADMIN' | 'MEMBER';
+        };
+        readonly status: {
+          readonly output: 'ACTIVE' | 'SUSPENDED' | 'LEFT' | 'REMOVED';
+          readonly input: 'ACTIVE' | 'SUSPENDED' | 'LEFT' | 'REMOVED';
+        };
       };
       readonly Task: {
         readonly priority: {
@@ -332,7 +339,14 @@ export type FieldInputTypes = FieldTypesFromDomain<
 type ColumnTypeOverrides = {
   readonly public: {
     readonly HouseholdMember: {
-      readonly role: { readonly output: 'OWNER' | 'MEMBER'; readonly input: 'OWNER' | 'MEMBER' };
+      readonly role: {
+        readonly output: 'OWNER' | 'ADMIN' | 'MEMBER';
+        readonly input: 'OWNER' | 'ADMIN' | 'MEMBER';
+      };
+      readonly status: {
+        readonly output: 'ACTIVE' | 'SUSPENDED' | 'LEFT' | 'REMOVED';
+        readonly input: 'ACTIVE' | 'SUSPENDED' | 'LEFT' | 'REMOVED';
+      };
     };
     readonly Task: {
       readonly priority: {
@@ -378,13 +392,22 @@ export namespace Models {
     readonly [RelationKeys]?: 'members' | 'points' | 'rewards' | 'tasks';
   };
   export type public_HouseholdMember = {
+    endedAt: FieldOutputTypes['public']['HouseholdMember']['endedAt'];
     householdId: FieldOutputTypes['public']['HouseholdMember']['householdId'];
     id: FieldOutputTypes['public']['HouseholdMember']['id'];
+    joinedAt: FieldOutputTypes['public']['HouseholdMember']['joinedAt'];
     role: FieldOutputTypes['public']['HouseholdMember']['role'];
+    status: FieldOutputTypes['public']['HouseholdMember']['status'];
+    updatedAt: FieldOutputTypes['public']['HouseholdMember']['updatedAt'];
     userId: FieldOutputTypes['public']['HouseholdMember']['userId'];
+    assignedTasks: public_Task[];
+    createdRewards: public_Reward[];
+    createdTasks: public_Task[];
     household: public_Household;
+    points: public_HouseholdPoints[];
     user: public_User;
-    readonly [RelationKeys]?: 'household' | 'user';
+    readonly [RelationKeys]?:
+      'assignedTasks' | 'createdRewards' | 'createdTasks' | 'household' | 'points' | 'user';
   };
   export type public_HouseholdPoints = {
     householdId: FieldOutputTypes['public']['HouseholdPoints']['householdId'];
@@ -392,8 +415,9 @@ export namespace Models {
     points: FieldOutputTypes['public']['HouseholdPoints']['points'];
     userId: FieldOutputTypes['public']['HouseholdPoints']['userId'];
     household: public_Household;
+    member: public_HouseholdMember;
     user: public_User;
-    readonly [RelationKeys]?: 'household' | 'user';
+    readonly [RelationKeys]?: 'household' | 'member' | 'user';
   };
   export type public_Reward = {
     cost: FieldOutputTypes['public']['Reward']['cost'];
@@ -402,8 +426,9 @@ export namespace Models {
     householdId: FieldOutputTypes['public']['Reward']['householdId'];
     id: FieldOutputTypes['public']['Reward']['id'];
     title: FieldOutputTypes['public']['Reward']['title'];
+    creator: public_HouseholdMember;
     household: public_Household;
-    readonly [RelationKeys]?: 'household';
+    readonly [RelationKeys]?: 'creator' | 'household';
   };
   export type public_Task = {
     assigneeId: FieldOutputTypes['public']['Task']['assigneeId'];
@@ -419,9 +444,12 @@ export namespace Models {
     status: FieldOutputTypes['public']['Task']['status'];
     title: FieldOutputTypes['public']['Task']['title'];
     assignee: public_User;
+    assigneeMembership: public_HouseholdMember;
     creator: public_User;
+    creatorMembership: public_HouseholdMember;
     household: public_Household;
-    readonly [RelationKeys]?: 'assignee' | 'creator' | 'household';
+    readonly [RelationKeys]?:
+      'assignee' | 'assigneeMembership' | 'creator' | 'creatorMembership' | 'household';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -502,6 +530,12 @@ type ContractBase = Omit<
             };
             readonly HouseholdMember: {
               columns: {
+                readonly endedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly householdId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -514,6 +548,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly joinedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly role: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -522,6 +562,23 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/text@1', 'MEMBER'>;
                   };
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'ACTIVE'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly many: false;
                 };
                 readonly userId: {
@@ -539,6 +596,13 @@ type ContractBase = Omit<
                   readonly prefix: 'HouseholdMember_householdId_idx';
                   readonly columns: readonly ['householdId'];
                   readonly unique: false;
+                },
+                {
+                  readonly name: 'HouseholdMember_one_active_owner_198734a7';
+                  readonly prefix: 'HouseholdMember_one_active_owner';
+                  readonly columns: readonly ['householdId'];
+                  readonly where: '"role" = \'OWNER\' AND "status" = \'ACTIVE\'';
+                  readonly unique: true;
                 },
                 {
                   readonly name: 'HouseholdMember_userId_idx_a489d58a';
@@ -646,6 +710,18 @@ type ContractBase = Omit<
                     readonly columns: readonly ['id'];
                   };
                 },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'HouseholdPoints';
+                    readonly columns: readonly ['householdId', 'userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'HouseholdMember';
+                    readonly columns: readonly ['householdId', 'userId'];
+                  };
+                },
               ];
             };
             readonly Reward: {
@@ -691,6 +767,12 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
+                  readonly name: 'Reward_householdId_createdBy_idx_e5d49d58';
+                  readonly prefix: 'Reward_householdId_createdBy_idx';
+                  readonly columns: readonly ['householdId', 'createdBy'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'Reward_householdId_idx_fb33d798';
                   readonly prefix: 'Reward_householdId_idx';
                   readonly columns: readonly ['householdId'];
@@ -698,6 +780,18 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Reward';
+                    readonly columns: readonly ['householdId', 'createdBy'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'HouseholdMember';
+                    readonly columns: readonly ['householdId', 'userId'];
+                  };
+                },
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -819,6 +913,18 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'Task_householdId_assigneeId_idx_f4b676a5';
+                  readonly prefix: 'Task_householdId_assigneeId_idx';
+                  readonly columns: readonly ['householdId', 'assigneeId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Task_householdId_createdBy_idx_e5d49d58';
+                  readonly prefix: 'Task_householdId_createdBy_idx';
+                  readonly columns: readonly ['householdId', 'createdBy'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'Task_householdId_idx_fb33d798';
                   readonly prefix: 'Task_householdId_idx';
                   readonly columns: readonly ['householdId'];
@@ -848,6 +954,30 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'User';
                     readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Task';
+                    readonly columns: readonly ['householdId', 'assigneeId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'HouseholdMember';
+                    readonly columns: readonly ['householdId', 'userId'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Task';
+                    readonly columns: readonly ['householdId', 'createdBy'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'HouseholdMember';
+                    readonly columns: readonly ['householdId', 'userId'];
                   };
                 },
                 {
@@ -913,7 +1043,11 @@ type ContractBase = Omit<
           readonly valueSet: {
             readonly HouseholdRole: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['OWNER', 'MEMBER'];
+              readonly values: readonly ['OWNER', 'ADMIN', 'MEMBER'];
+            };
+            readonly MembershipStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['ACTIVE', 'SUSPENDED', 'LEFT', 'REMOVED'];
             };
             readonly TaskPriority: {
               readonly kind: 'valueSet';
@@ -1036,6 +1170,13 @@ type ContractBase = Omit<
           };
           readonly HouseholdMember: {
             readonly fields: {
+              readonly endedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
               readonly householdId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1044,9 +1185,27 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly joinedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
               readonly role: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
               };
               readonly userId: {
                 readonly nullable: false;
@@ -1054,6 +1213,33 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly assignedTasks: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'userId'];
+                  readonly targetFields: readonly ['householdId', 'assigneeId'];
+                };
+              };
+              readonly createdRewards: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Reward';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'userId'];
+                  readonly targetFields: readonly ['householdId', 'createdBy'];
+                };
+              };
+              readonly createdTasks: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'userId'];
+                  readonly targetFields: readonly ['householdId', 'createdBy'];
+                };
+              };
               readonly household: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1064,6 +1250,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['householdId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly points: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'HouseholdPoints';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'userId'];
+                  readonly targetFields: readonly ['householdId', 'userId'];
                 };
               };
               readonly user: {
@@ -1080,9 +1277,13 @@ type ContractBase = Omit<
               readonly table: 'HouseholdMember';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly endedAt: { readonly column: 'endedAt' };
                 readonly householdId: { readonly column: 'householdId' };
                 readonly id: { readonly column: 'id' };
+                readonly joinedAt: { readonly column: 'joinedAt' };
                 readonly role: { readonly column: 'role' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
               };
             };
@@ -1117,6 +1318,18 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['householdId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly member: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'HouseholdMember';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'userId'];
+                  readonly targetFields: readonly ['householdId', 'userId'];
                 };
               };
               readonly user: {
@@ -1168,6 +1381,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly creator: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'HouseholdMember';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'createdBy'];
+                  readonly targetFields: readonly ['householdId', 'userId'];
+                };
+              };
               readonly household: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1258,6 +1483,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['id'];
                 };
               };
+              readonly assigneeMembership: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'HouseholdMember';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'assigneeId'];
+                  readonly targetFields: readonly ['householdId', 'userId'];
+                };
+              };
               readonly creator: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -1265,6 +1502,18 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['createdBy'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly creatorMembership: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'HouseholdMember';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'createdBy'];
+                  readonly targetFields: readonly ['householdId', 'userId'];
                 };
               };
               readonly household: {
@@ -1391,7 +1640,17 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'OWNER'; readonly value: 'OWNER' },
+              { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
               { readonly name: 'MEMBER'; readonly value: 'MEMBER' },
+            ];
+          };
+          readonly MembershipStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'ACTIVE'; readonly value: 'ACTIVE' },
+              { readonly name: 'SUSPENDED'; readonly value: 'SUSPENDED' },
+              { readonly name: 'LEFT'; readonly value: 'LEFT' },
+              { readonly name: 'REMOVED'; readonly value: 'REMOVED' },
             ];
           };
           readonly TaskPriority: {
@@ -1423,7 +1682,14 @@ type ContractBase = Omit<
         readonly enumMemberTypes?: {
           readonly HouseholdRole: readonly [
             { readonly name: 'OWNER'; readonly value: 'OWNER' },
+            { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
             { readonly name: 'MEMBER'; readonly value: 'MEMBER' },
+          ];
+          readonly MembershipStatus: readonly [
+            { readonly name: 'ACTIVE'; readonly value: 'ACTIVE' },
+            { readonly name: 'SUSPENDED'; readonly value: 'SUSPENDED' },
+            { readonly name: 'LEFT'; readonly value: 'LEFT' },
+            { readonly name: 'REMOVED'; readonly value: 'REMOVED' },
           ];
           readonly TaskPriority: readonly [
             { readonly name: 'LOW'; readonly value: 'LOW' },
@@ -1480,6 +1746,14 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'Household';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'HouseholdMember';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

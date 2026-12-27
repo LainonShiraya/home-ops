@@ -41,8 +41,33 @@
                 "value": "OWNER"
               },
               {
+                "name": "ADMIN",
+                "value": "ADMIN"
+              },
+              {
                 "name": "MEMBER",
                 "value": "MEMBER"
+              }
+            ]
+          },
+          "MembershipStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ACTIVE",
+                "value": "ACTIVE"
+              },
+              {
+                "name": "SUSPENDED",
+                "value": "SUSPENDED"
+              },
+              {
+                "name": "LEFT",
+                "value": "LEFT"
+              },
+              {
+                "name": "REMOVED",
+                "value": "REMOVED"
               }
             ]
           },
@@ -217,6 +242,13 @@
           },
           "HouseholdMember": {
             "fields": {
+              "endedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "householdId": {
                 "nullable": false,
                 "type": {
@@ -228,6 +260,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "joinedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
                   "kind": "scalar"
                 }
               },
@@ -244,6 +283,26 @@
                   "plane": "domain"
                 }
               },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "MembershipStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "userId": {
                 "nullable": false,
                 "type": {
@@ -253,6 +312,57 @@
               }
             },
             "relations": {
+              "assignedTasks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "assigneeId"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              },
+              "createdRewards": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "createdBy"
+                  ]
+                },
+                "to": {
+                  "model": "Reward",
+                  "namespace": "public"
+                }
+              },
+              "createdTasks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "createdBy"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              },
               "household": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -266,6 +376,23 @@
                 },
                 "to": {
                   "model": "Household",
+                  "namespace": "public"
+                }
+              },
+              "points": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdPoints",
                   "namespace": "public"
                 }
               },
@@ -288,14 +415,26 @@
             },
             "storage": {
               "fields": {
+                "endedAt": {
+                  "column": "endedAt"
+                },
                 "householdId": {
                   "column": "householdId"
                 },
                 "id": {
                   "column": "id"
                 },
+                "joinedAt": {
+                  "column": "joinedAt"
+                },
                 "role": {
                   "column": "role"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
                 },
                 "userId": {
                   "column": "userId"
@@ -350,6 +489,24 @@
                 },
                 "to": {
                   "model": "Household",
+                  "namespace": "public"
+                }
+              },
+              "member": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
                   "namespace": "public"
                 }
               },
@@ -435,6 +592,24 @@
               }
             },
             "relations": {
+              "creator": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "createdBy"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
               "household": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -599,6 +774,24 @@
                   "namespace": "public"
                 }
               },
+              "assigneeMembership": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "assigneeId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
               "creator": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -612,6 +805,24 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "creatorMembership": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "createdBy"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
                   "namespace": "public"
                 }
               },
@@ -855,12 +1066,27 @@
             "HouseholdMember": {
               "checks": [
                 {
-                  "expression": "\"role\" IN ('OWNER', 'MEMBER')",
-                  "name": "HouseholdMember_role_check_bbc4be0d",
+                  "expression": "\"role\" <> 'OWNER' OR \"status\" = 'ACTIVE'",
+                  "name": "HouseholdMember_owner_must_be_active_ca4060e3",
+                  "prefix": "HouseholdMember_owner_must_be_active"
+                },
+                {
+                  "expression": "\"role\" IN ('OWNER', 'ADMIN', 'MEMBER')",
+                  "name": "HouseholdMember_role_check_50a44636",
                   "prefix": "HouseholdMember_role_check"
+                },
+                {
+                  "expression": "\"status\" IN ('ACTIVE', 'SUSPENDED', 'LEFT', 'REMOVED')",
+                  "name": "HouseholdMember_status_check_cb48dcff",
+                  "prefix": "HouseholdMember_status_check"
                 }
               ],
               "columns": {
+                "endedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
                 "householdId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -870,6 +1096,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "joinedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
                 },
                 "role": {
                   "codecId": "pg/text@1",
@@ -885,6 +1116,30 @@
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "ACTIVE"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "MembershipStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
                 },
                 "userId": {
                   "codecId": "pg/text@1",
@@ -940,6 +1195,15 @@
                   "name": "HouseholdMember_householdId_idx_fb33d798",
                   "prefix": "HouseholdMember_householdId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId"
+                  ],
+                  "name": "HouseholdMember_one_active_owner_198734a7",
+                  "prefix": "HouseholdMember_one_active_owner",
+                  "unique": true,
+                  "where": "\"role\" = 'OWNER' AND \"status\" = 'ACTIVE'"
                 },
                 {
                   "columns": [
@@ -1029,6 +1293,31 @@
                     "namespaceId": "public",
                     "tableName": "User"
                   }
+                },
+                {
+                  "index": {
+                    "unique": [
+                      "householdId",
+                      "userId"
+                    ]
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdPoints"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
                 }
               ],
               "indexes": [
@@ -1099,6 +1388,28 @@
               "foreignKeys": [
                 {
                   "index": {
+                    "name": "Reward_householdId_createdBy_idx_e5d49d58"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "createdBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Reward"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
                     "name": "Reward_householdId_idx_fb33d798"
                   },
                   "source": {
@@ -1118,6 +1429,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "createdBy"
+                  ],
+                  "name": "Reward_householdId_createdBy_idx_e5d49d58",
+                  "prefix": "Reward_householdId_createdBy_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "householdId"
@@ -1289,6 +1609,50 @@
                 },
                 {
                   "index": {
+                    "name": "Task_householdId_assigneeId_idx_f4b676a5"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "assigneeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Task_householdId_createdBy_idx_e5d49d58"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "createdBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
                     "name": "Task_householdId_idx_fb33d798"
                   },
                   "source": {
@@ -1322,6 +1686,24 @@
                   ],
                   "name": "Task_createdBy_idx_ba0f792f",
                   "prefix": "Task_createdBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "assigneeId"
+                  ],
+                  "name": "Task_householdId_assigneeId_idx_f4b676a5",
+                  "prefix": "Task_householdId_assigneeId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "createdBy"
+                  ],
+                  "name": "Task_householdId_createdBy_idx_e5d49d58",
+                  "prefix": "Task_householdId_createdBy_idx",
                   "unique": false
                 },
                 {
@@ -1398,7 +1780,17 @@
               "kind": "valueSet",
               "values": [
                 "OWNER",
+                "ADMIN",
                 "MEMBER"
+              ]
+            },
+            "MembershipStatus": {
+              "kind": "valueSet",
+              "values": [
+                "ACTIVE",
+                "SUSPENDED",
+                "LEFT",
+                "REMOVED"
               ]
             },
             "TaskPriority": {
@@ -1432,10 +1824,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13"
+    "storageHash": "c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49"
   },
   "execution": {
-    "executionHash": "fcce564690305131340f636d35a1e7df281c5eac2326a3d6da87ddf103a99c93",
+    "executionHash": "b20af5f1315aed8487bdc75829eb66fa3ce89ad446d0ff9b4fb967b68c5aceff",
     "mutations": {
       "defaults": [
         {
@@ -1449,6 +1841,17 @@
           },
           "ref": {
             "entry": "Household",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onUpdate": {
+            "id": "timestamptzStringNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "HouseholdMember",
             "field": "updatedAt",
             "namespace": "public"
           }

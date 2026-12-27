@@ -72,3 +72,28 @@ npm run start:dev
 ```
 
 The API listens on port 3000 by default.
+
+## Household membership integrity
+
+The membership row is retained when a person leaves or is removed. `status` records the current lifecycle state; rejoining reactivates the existing `(householdId, userId)` row. `joinedAt` is nullable so migration does not invent a historical join time for rows created before this field existed. New membership flows must set it.
+
+The database's partial unique index prevents more than one `OWNER` with `ACTIVE` status per household, and a check prevents an owner row from being changed to another status. These constraints do not ensure that a household has at least one active owner. The application must create a household and its owner membership together and transfer ownership in a serialized transaction. Household services and authentication are not implemented yet, so the exact-one-owner invariant is not currently guaranteed by an application write path.
+
+Composite foreign keys require task creators, task assignees, reward creators, and point-account users to have a membership row in the same household. They do not prove that the membership is currently `ACTIVE` and do not provide authorization. Future authenticated services must verify household context, active membership, and owner/admin rights on every operation. They must scope task and reward access by household and serialize owner transfers.
+
+`Task.pointsAwardedTo` is not yet constrained to a member of the task household. Address that cross-household integrity gap in Phase 1B.2 with the points model work; Phase 1B.1 intentionally leaves it unchanged.
+
+The Phase 1B.1 migration only adds lifecycle columns, indexes, checks, and foreign keys. It does not repair or delete records. PostgreSQL rejects the migration if existing rows violate the owner uniqueness or household membership constraints; inspect and resolve such rows explicitly before retrying. Do not apply it to a database whose contents have not been verified.
+
+The PostgreSQL integrity tests require an explicitly set `PHASE1B1_TEST_DATABASE_URL`. The test config accepts only loopback PostgreSQL and a database name beginning with `homeops_phase1b1_`:
+
+```powershell
+$env:PHASE1B1_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:<port>/homeops_phase1b1_integrity"
+npm run test:db
+```
+
+Migration workflow tests start a uniquely named local PostgreSQL 16 container, create uniquely named `homeops_phase1b1_migration_` databases, and remove both databases and the container after the suite. They use a temporary copy of the committed migration history and an isolated Prisma config, so they do not read `.env` or use the application database URL. Docker Desktop or a Docker-compatible daemon must be available:
+
+```powershell
+npm run test:migrations
+```
