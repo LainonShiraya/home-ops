@@ -1,30 +1,30 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
-    "household": {
+    "Household": {
       "model": "Household",
       "namespace": "public"
     },
-    "householdMember": {
+    "HouseholdMember": {
       "model": "HouseholdMember",
       "namespace": "public"
     },
-    "householdPoints": {
+    "HouseholdPoints": {
       "model": "HouseholdPoints",
       "namespace": "public"
     },
-    "reward": {
+    "Reward": {
       "model": "Reward",
       "namespace": "public"
     },
-    "task": {
+    "Task": {
       "model": "Task",
       "namespace": "public"
     },
-    "user": {
+    "User": {
       "model": "User",
       "namespace": "public"
     }
@@ -212,7 +212,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "household"
+              "table": "Household"
             }
           },
           "HouseholdMember": {
@@ -255,6 +255,7 @@
             "relations": {
               "household": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "householdId"
@@ -270,6 +271,7 @@
               },
               "user": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "userId"
@@ -300,7 +302,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "householdMember"
+              "table": "HouseholdMember"
             }
           },
           "HouseholdPoints": {
@@ -337,6 +339,7 @@
             "relations": {
               "household": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "householdId"
@@ -352,6 +355,7 @@
               },
               "user": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "userId"
@@ -382,7 +386,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "householdPoints"
+              "table": "HouseholdPoints"
             }
           },
           "Reward": {
@@ -433,6 +437,7 @@
             "relations": {
               "household": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "householdId"
@@ -469,7 +474,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "reward"
+              "table": "Reward"
             }
           },
           "Task": {
@@ -580,6 +585,7 @@
             "relations": {
               "assignee": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "assigneeId"
@@ -595,6 +601,7 @@
               },
               "creator": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "createdBy"
@@ -610,6 +617,7 @@
               },
               "household": {
                 "cardinality": "N:1",
+                "nullable": false,
                 "on": {
                   "localFields": [
                     "householdId"
@@ -664,7 +672,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "task"
+              "table": "Task"
             }
           },
           "User": {
@@ -796,7 +804,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "user"
+              "table": "User"
             }
           }
         }
@@ -808,30 +816,30 @@
       "public": {
         "entries": {
           "table": {
-            "household": {
+            "Household": {
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
                   "default": {
                     "expression": "now()",
                     "kind": "function"
                   },
-                  "nativeType": "timestamptz",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "name": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-string@1",
-                  "nativeType": "timestamptz",
+                  "dataType": "pg/timestamptz",
                   "nullable": false
                 }
               },
@@ -844,32 +852,32 @@
               },
               "uniques": []
             },
-            "householdMember": {
+            "HouseholdMember": {
               "checks": [
                 {
                   "expression": "\"role\" IN ('OWNER', 'MEMBER')",
-                  "name": "householdMember_role_check_bbc4be0d",
-                  "prefix": "householdMember_role_check"
+                  "name": "HouseholdMember_role_check_bbc4be0d",
+                  "prefix": "HouseholdMember_role_check"
                 }
               ],
               "columns": {
                 "householdId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "role": {
                   "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
                     "value": "MEMBER"
                   },
-                  "nativeType": "text",
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
@@ -880,41 +888,47 @@
                 },
                 "userId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
               "foreignKeys": [
                 {
+                  "index": {
+                    "name": "HouseholdMember_householdId_idx_fb33d798"
+                  },
                   "source": {
                     "columns": [
                       "householdId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "householdMember"
+                    "tableName": "HouseholdMember"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "household"
+                    "tableName": "Household"
                   }
                 },
                 {
+                  "index": {
+                    "name": "HouseholdMember_userId_idx_a489d58a"
+                  },
                   "source": {
                     "columns": [
                       "userId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "householdMember"
+                    "tableName": "HouseholdMember"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "user"
+                    "tableName": "User"
                   }
                 }
               ],
@@ -923,16 +937,16 @@
                   "columns": [
                     "householdId"
                   ],
-                  "name": "householdMember_householdId_idx_fb33d798",
-                  "prefix": "householdMember_householdId_idx",
+                  "name": "HouseholdMember_householdId_idx_fb33d798",
+                  "prefix": "HouseholdMember_householdId_idx",
                   "unique": false
                 },
                 {
                   "columns": [
                     "userId"
                   ],
-                  "name": "householdMember_userId_idx_a489d58a",
-                  "prefix": "householdMember_userId_idx",
+                  "name": "HouseholdMember_userId_idx_a489d58a",
+                  "prefix": "HouseholdMember_userId_idx",
                   "unique": false
                 }
               ],
@@ -950,64 +964,70 @@
                 }
               ]
             },
-            "householdPoints": {
+            "HouseholdPoints": {
               "columns": {
                 "householdId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "points": {
                   "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
                   "default": {
                     "kind": "literal",
                     "value": 0
                   },
-                  "nativeType": "int4",
                   "nullable": false
                 },
                 "userId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
               "foreignKeys": [
                 {
+                  "index": {
+                    "name": "HouseholdPoints_householdId_idx_fb33d798"
+                  },
                   "source": {
                     "columns": [
                       "householdId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "householdPoints"
+                    "tableName": "HouseholdPoints"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "household"
+                    "tableName": "Household"
                   }
                 },
                 {
+                  "index": {
+                    "name": "HouseholdPoints_userId_idx_a489d58a"
+                  },
                   "source": {
                     "columns": [
                       "userId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "householdPoints"
+                    "tableName": "HouseholdPoints"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "user"
+                    "tableName": "User"
                   }
                 }
               ],
@@ -1016,16 +1036,16 @@
                   "columns": [
                     "householdId"
                   ],
-                  "name": "householdPoints_householdId_idx_fb33d798",
-                  "prefix": "householdPoints_householdId_idx",
+                  "name": "HouseholdPoints_householdId_idx_fb33d798",
+                  "prefix": "HouseholdPoints_householdId_idx",
                   "unique": false
                 },
                 {
                   "columns": [
                     "userId"
                   ],
-                  "name": "householdPoints_userId_idx_a489d58a",
-                  "prefix": "householdPoints_userId_idx",
+                  "name": "HouseholdPoints_userId_idx_a489d58a",
+                  "prefix": "HouseholdPoints_userId_idx",
                   "unique": false
                 }
               ],
@@ -1043,54 +1063,57 @@
                 }
               ]
             },
-            "reward": {
+            "Reward": {
               "columns": {
                 "cost": {
                   "codecId": "pg/int4@1",
-                  "nativeType": "int4",
+                  "dataType": "pg/int4",
                   "nullable": false
                 },
                 "createdBy": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "description": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": true
                 },
                 "householdId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "title": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
               "foreignKeys": [
                 {
+                  "index": {
+                    "name": "Reward_householdId_idx_fb33d798"
+                  },
                   "source": {
                     "columns": [
                       "householdId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "reward"
+                    "tableName": "Reward"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "household"
+                    "tableName": "Household"
                   }
                 }
               ],
@@ -1099,8 +1122,8 @@
                   "columns": [
                     "householdId"
                   ],
-                  "name": "reward_householdId_idx_fb33d798",
-                  "prefix": "reward_householdId_idx",
+                  "name": "Reward_householdId_idx_fb33d798",
+                  "prefix": "Reward_householdId_idx",
                   "unique": false
                 }
               ],
@@ -1111,76 +1134,76 @@
               },
               "uniques": []
             },
-            "task": {
+            "Task": {
               "checks": [
                 {
                   "expression": "\"priority\" IN ('LOW', 'MEDIUM', 'HIGH')",
-                  "name": "task_priority_check_759b7c5e",
-                  "prefix": "task_priority_check"
+                  "name": "Task_priority_check_759b7c5e",
+                  "prefix": "Task_priority_check"
                 },
                 {
                   "expression": "\"repetition\" IN ('NONE', 'DAILY', 'WEEKLY', 'MONTHLY')",
-                  "name": "task_repetition_check_b89ab2d3",
-                  "prefix": "task_repetition_check"
+                  "name": "Task_repetition_check_b89ab2d3",
+                  "prefix": "Task_repetition_check"
                 },
                 {
                   "expression": "\"status\" IN ('TODO', 'IN_PROGRESS', 'COMPLETED')",
-                  "name": "task_status_check_1498d4c6",
-                  "prefix": "task_status_check"
+                  "name": "Task_status_check_1498d4c6",
+                  "prefix": "Task_status_check"
                 }
               ],
               "columns": {
                 "assigneeId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "category": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "createdBy": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "dueDate": {
                   "codecId": "pg/timestamptz-string@1",
-                  "nativeType": "timestamptz",
+                  "dataType": "pg/timestamptz",
                   "nullable": false
                 },
                 "householdId": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "pointsAwarded": {
                   "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
                   "default": {
                     "kind": "literal",
                     "value": 0
                   },
-                  "nativeType": "int4",
                   "nullable": false
                 },
                 "pointsAwardedTo": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": true
                 },
                 "priority": {
                   "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
                     "value": "MEDIUM"
                   },
-                  "nativeType": "text",
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
@@ -1191,11 +1214,11 @@
                 },
                 "repetition": {
                   "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
                     "value": "NONE"
                   },
-                  "nativeType": "text",
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
@@ -1206,11 +1229,11 @@
                 },
                 "status": {
                   "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "default": {
                     "kind": "literal",
                     "value": "TODO"
                   },
-                  "nativeType": "text",
                   "nullable": false,
                   "valueSet": {
                     "entityKind": "valueSet",
@@ -1221,57 +1244,66 @@
                 },
                 "title": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
               "foreignKeys": [
                 {
-                  "source": {
-                    "columns": [
-                      "householdId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "task"
+                  "index": {
+                    "name": "Task_assigneeId_idx_fd12ae38"
                   },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "household"
-                  }
-                },
-                {
-                  "source": {
-                    "columns": [
-                      "createdBy"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "task"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "user"
-                  }
-                },
-                {
                   "source": {
                     "columns": [
                       "assigneeId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "task"
+                    "tableName": "Task"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "user"
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Task_createdBy_idx_ba0f792f"
+                  },
+                  "source": {
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Task_householdId_idx_fb33d798"
+                  },
+                  "source": {
+                    "columns": [
+                      "householdId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Household"
                   }
                 }
               ],
@@ -1280,24 +1312,24 @@
                   "columns": [
                     "assigneeId"
                   ],
-                  "name": "task_assigneeId_idx_fd12ae38",
-                  "prefix": "task_assigneeId_idx",
+                  "name": "Task_assigneeId_idx_fd12ae38",
+                  "prefix": "Task_assigneeId_idx",
                   "unique": false
                 },
                 {
                   "columns": [
                     "createdBy"
                   ],
-                  "name": "task_createdBy_idx_ba0f792f",
-                  "prefix": "task_createdBy_idx",
+                  "name": "Task_createdBy_idx_ba0f792f",
+                  "prefix": "Task_createdBy_idx",
                   "unique": false
                 },
                 {
                   "columns": [
                     "householdId"
                   ],
-                  "name": "task_householdId_idx_fb33d798",
-                  "prefix": "task_householdId_idx",
+                  "name": "Task_householdId_idx_fb33d798",
+                  "prefix": "Task_householdId_idx",
                   "unique": false
                 }
               ],
@@ -1308,40 +1340,40 @@
               },
               "uniques": []
             },
-            "user": {
+            "User": {
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
                   "default": {
                     "expression": "now()",
                     "kind": "function"
                   },
-                  "nativeType": "timestamptz",
                   "nullable": false
                 },
                 "email": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "id": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": false
                 },
                 "name": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": true
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-string@1",
-                  "nativeType": "timestamptz",
+                  "dataType": "pg/timestamptz",
                   "nullable": false
                 },
                 "username": {
                   "codecId": "pg/text@1",
-                  "nativeType": "text",
+                  "dataType": "pg/text",
                   "nullable": true
                 }
               },
@@ -1400,63 +1432,70 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "f7c01468a1e57b7db50200d6a8a01b8d47d463df589b12049ebb0ec4c3a1da75"
+    "storageHash": "234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13"
   },
   "execution": {
-    "executionHash": "d07f388b6a63e904955a0eeea6dcc0b055c9fdc26c91fa6a67308065e9871403",
+    "executionHash": "fcce564690305131340f636d35a1e7df281c5eac2326a3d6da87ddf103a99c93",
     "mutations": {
       "defaults": [
         {
           "onCreate": {
-            "id": "timestampNow",
+            "id": "timestamptzStringNow",
             "kind": "generator"
           },
           "onUpdate": {
-            "id": "timestampNow",
+            "id": "timestamptzStringNow",
             "kind": "generator"
           },
           "ref": {
-            "column": "updatedAt",
-            "namespace": "public",
-            "table": "household"
+            "entry": "Household",
+            "field": "updatedAt",
+            "namespace": "public"
           }
         },
         {
           "onCreate": {
-            "id": "timestampNow",
+            "id": "timestamptzStringNow",
             "kind": "generator"
           },
           "onUpdate": {
-            "id": "timestampNow",
+            "id": "timestamptzStringNow",
             "kind": "generator"
           },
           "ref": {
-            "column": "updatedAt",
-            "namespace": "public",
-            "table": "user"
+            "entry": "User",
+            "field": "updatedAt",
+            "namespace": "public"
           }
         }
       ]
     }
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
-      "lateral": true,
-      "returning": true,
-      "scalarList": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
+    "db.outerReferencesInDerivedTables",
+    "db.returning",
+    "db.rightJoin",
+    "db.scalarList"
+  ],
   "extensions": {},
   "meta": {},
   "_generated": {

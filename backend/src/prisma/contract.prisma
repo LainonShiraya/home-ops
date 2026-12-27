@@ -1,4 +1,9 @@
-// use prisma-next
+// use prisma-8
+
+capabilities {
+  +postgres15
+  +postgresDriver
+}
 
 enum HouseholdRole {
   OWNER
@@ -30,7 +35,7 @@ model User {
   name      String?
   username  String?
   createdAt TimestamptzString @default(now())
-  updatedAt temporal.updatedAtString()
+  updatedAt DateTime(as: string) @onCreate(now()) @onUpdate(now())
 
   memberships HouseholdMember[]
   createdTasks Task[] @relation("TaskCreator")
@@ -42,7 +47,7 @@ model Household {
   id        String   @id
   name      String
   createdAt TimestamptzString @default(now())
-  updatedAt temporal.updatedAtString()
+  updatedAt DateTime(as: string) @onCreate(now()) @onUpdate(now())
 
   members HouseholdMember[]
   tasks   Task[]

@@ -19,11 +19,11 @@ create(createTaskDto: CreateTaskDto) {
 update(id: string, updateTaskDto: CreateTaskDto) {
   return this.prisma.db.orm.public.Task
     .where({ id })
-    .update(updateTaskDto);
+    .updateFirst(updateTaskDto);
 }
 remove(id: string) {
   return this.prisma.db.orm.public.Task
     .where({ id })
-    .delete();
+    .deleteFirst();
 }
 }
