@@ -5,13 +5,16 @@ import type { Contract } from '../prisma/contract.d.js';
 
 export type PointsTransactionType =
   | 'TASK_COMPLETION'
-  | 'TASK_REVERSAL';
+  | 'TASK_REVERSAL'
+  | 'REWARD_REDEMPTION'
+  | 'REWARD_REFUND';
 
 export type NewPointsTransaction = {
   id: string;
   householdId: string;
   userId: string;
   taskCompletionId?: string | null;
+  rewardRedemptionId?: string | null;
   amount: number;
   type: PointsTransactionType;
   idempotencyKey: string;

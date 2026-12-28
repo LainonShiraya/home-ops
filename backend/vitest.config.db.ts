@@ -28,6 +28,7 @@ export default defineConfig({
     include: [
       'db-tests/membership-integrity.test.ts',
       'db-tests/tasks-points.test.ts',
+      'db-tests/rewards.test.ts',
     ],
     fileParallelism: false,
   },

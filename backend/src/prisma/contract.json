@@ -24,6 +24,10 @@
       "model": "Reward",
       "namespace": "public"
     },
+    "RewardRedemption": {
+      "model": "RewardRedemption",
+      "namespace": "public"
+    },
     "Task": {
       "model": "Task",
       "namespace": "public"
@@ -89,6 +93,35 @@
               {
                 "name": "TASK_REVERSAL",
                 "value": "TASK_REVERSAL"
+              },
+              {
+                "name": "REWARD_REDEMPTION",
+                "value": "REWARD_REDEMPTION"
+              },
+              {
+                "name": "REWARD_REFUND",
+                "value": "REWARD_REFUND"
+              }
+            ]
+          },
+          "RewardRedemptionStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PENDING",
+                "value": "PENDING"
+              },
+              {
+                "name": "APPROVED",
+                "value": "APPROVED"
+              },
+              {
+                "name": "REJECTED",
+                "value": "REJECTED"
+              },
+              {
+                "name": "CANCELLED",
+                "value": "CANCELLED"
               }
             ]
           },
@@ -208,6 +241,21 @@
                 },
                 "to": {
                   "model": "HouseholdPoints",
+                  "namespace": "public"
+                }
+              },
+              "rewardRedemptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
                   "namespace": "public"
                 }
               },
@@ -483,6 +531,23 @@
                   "namespace": "public"
                 }
               },
+              "processedRedemptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "processedBy"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
+                  "namespace": "public"
+                }
+              },
               "reopeningsBy": {
                 "cardinality": "1:N",
                 "on": {
@@ -497,6 +562,23 @@
                 },
                 "to": {
                   "model": "TaskCompletion",
+                  "namespace": "public"
+                }
+              },
+              "requestedRedemptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "requestedBy"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
                   "namespace": "public"
                 }
               },
@@ -711,8 +793,15 @@
                   "kind": "scalar"
                 }
               },
+              "rewardRedemptionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "taskCompletionId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -742,7 +831,7 @@
             "relations": {
               "completion": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "householdId",
@@ -828,6 +917,24 @@
                   "namespace": "public"
                 }
               },
+              "rewardRedemption": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "rewardRedemptionId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
+                  "namespace": "public"
+                }
+              },
               "user": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -865,6 +972,9 @@
                 "reversesTransactionId": {
                   "column": "reversesTransactionId"
                 },
+                "rewardRedemptionId": {
+                  "column": "rewardRedemptionId"
+                },
                 "taskCompletionId": {
                   "column": "taskCompletionId"
                 },
@@ -881,6 +991,13 @@
           },
           "Reward": {
             "fields": {
+              "archivedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "cost": {
                 "nullable": false,
                 "type": {
@@ -943,6 +1060,22 @@
                   "namespace": "public"
                 }
               },
+              "creatorUser": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "createdBy"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
               "household": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -958,10 +1091,30 @@
                   "model": "Household",
                   "namespace": "public"
                 }
+              },
+              "redemptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "rewardId"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
               "fields": {
+                "archivedAt": {
+                  "column": "archivedAt"
+                },
                 "cost": {
                   "column": "cost"
                 },
@@ -983,6 +1136,243 @@
               },
               "namespaceId": "public",
               "table": "Reward"
+            }
+          },
+          "RewardRedemption": {
+            "fields": {
+              "costSnapshot": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "idempotencyKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "processedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "processedBy": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "requestedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "requestedBy": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "rewardId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "RewardRedemptionStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              }
+            },
+            "relations": {
+              "household": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Household",
+                  "namespace": "public"
+                }
+              },
+              "processor": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "processedBy"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "processorMembership": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "processedBy"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "requester": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "requestedBy"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "requesterMembership": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "requestedBy"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "reward": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "rewardId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Reward",
+                  "namespace": "public"
+                }
+              },
+              "transactions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "rewardRedemptionId"
+                  ]
+                },
+                "to": {
+                  "model": "PointsTransaction",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "costSnapshot": {
+                  "column": "costSnapshot"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "idempotencyKey": {
+                  "column": "idempotencyKey"
+                },
+                "processedAt": {
+                  "column": "processedAt"
+                },
+                "processedBy": {
+                  "column": "processedBy"
+                },
+                "requestedAt": {
+                  "column": "requestedAt"
+                },
+                "requestedBy": {
+                  "column": "requestedBy"
+                },
+                "rewardId": {
+                  "column": "rewardId"
+                },
+                "status": {
+                  "column": "status"
+                }
+              },
+              "namespaceId": "public",
+              "table": "RewardRedemption"
             }
           },
           "Task": {
@@ -1604,6 +1994,21 @@
                   "namespace": "public"
                 }
               },
+              "createdRewards": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "createdBy"
+                  ]
+                },
+                "to": {
+                  "model": "Reward",
+                  "namespace": "public"
+                }
+              },
               "createdTasks": {
                 "cardinality": "1:N",
                 "on": {
@@ -1664,6 +2069,21 @@
                   "namespace": "public"
                 }
               },
+              "processedRedemptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "processedBy"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
+                  "namespace": "public"
+                }
+              },
               "reopenedTaskCompletions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1676,6 +2096,21 @@
                 },
                 "to": {
                   "model": "TaskCompletion",
+                  "namespace": "public"
+                }
+              },
+              "rewardRedemptions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "requestedBy"
+                  ]
+                },
+                "to": {
+                  "model": "RewardRedemption",
                   "namespace": "public"
                 }
               }
@@ -2049,13 +2484,18 @@
             "PointsTransaction": {
               "checks": [
                 {
-                  "expression": "(\"type\" = 'TASK_COMPLETION' AND \"amount\" > 0) OR (\"type\" = 'TASK_REVERSAL' AND \"amount\" < 0)",
-                  "name": "PointsTransaction_amount_matches_type_04f0e407",
+                  "expression": "(\"type\" IN ('TASK_COMPLETION', 'REWARD_REFUND') AND \"amount\" > 0) OR (\"type\" IN ('TASK_REVERSAL', 'REWARD_REDEMPTION') AND \"amount\" < 0)",
+                  "name": "PointsTransaction_amount_matches_type_574de472",
                   "prefix": "PointsTransaction_amount_matches_type"
                 },
                 {
-                  "expression": "\"type\" IN ('TASK_COMPLETION', 'TASK_REVERSAL')",
-                  "name": "PointsTransaction_type_check_e62364ec",
+                  "expression": "(\"type\" IN ('TASK_COMPLETION', 'TASK_REVERSAL') AND \"taskCompletionId\" IS NOT NULL AND \"rewardRedemptionId\" IS NULL) OR (\"type\" IN ('REWARD_REDEMPTION', 'REWARD_REFUND') AND \"taskCompletionId\" IS NULL AND \"rewardRedemptionId\" IS NOT NULL)",
+                  "name": "PointsTransaction_source_matches_type_9b06f0fe",
+                  "prefix": "PointsTransaction_source_matches_type"
+                },
+                {
+                  "expression": "\"type\" IN ('TASK_COMPLETION', 'TASK_REVERSAL', 'REWARD_REDEMPTION', 'REWARD_REFUND')",
+                  "name": "PointsTransaction_type_check_aa23d3da",
                   "prefix": "PointsTransaction_type_check"
                 }
               ],
@@ -2094,10 +2534,15 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "rewardRedemptionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "taskCompletionId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "type": {
                   "codecId": "pg/text@1",
@@ -2135,6 +2580,28 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "Household"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "rewardRedemptionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PointsTransaction"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
                   }
                 },
                 {
@@ -2239,6 +2706,15 @@
                 {
                   "columns": [
                     "householdId",
+                    "rewardRedemptionId"
+                  ],
+                  "name": "PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225",
+                  "prefix": "PointsTransaction_householdId_rewardRedemptionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
                     "taskCompletionId"
                   ],
                   "name": "PointsTransaction_householdId_taskCompletionId_idx_59260f82",
@@ -2307,6 +2783,12 @@
                 },
                 {
                   "columns": [
+                    "rewardRedemptionId",
+                    "type"
+                  ]
+                },
+                {
+                  "columns": [
                     "taskCompletionId",
                     "type"
                   ]
@@ -2314,7 +2796,19 @@
               ]
             },
             "Reward": {
+              "checks": [
+                {
+                  "expression": "\"cost\" >= 0",
+                  "name": "Reward_cost_nonnegative_f4fe5b8d",
+                  "prefix": "Reward_cost_nonnegative"
+                }
+              ],
               "columns": {
+                "archivedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
                 "cost": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -2347,6 +2841,26 @@
                 }
               },
               "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Reward_createdBy_idx_ba0f792f"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Reward"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
                 {
                   "index": {
                     "name": "Reward_householdId_createdBy_idx_e5d49d58"
@@ -2392,6 +2906,14 @@
               "indexes": [
                 {
                   "columns": [
+                    "createdBy"
+                  ],
+                  "name": "Reward_createdBy_idx_ba0f792f",
+                  "prefix": "Reward_createdBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "householdId",
                     "createdBy"
                   ],
@@ -2413,7 +2935,318 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "id"
+                  ]
+                }
+              ]
+            },
+            "RewardRedemption": {
+              "checks": [
+                {
+                  "expression": "\"costSnapshot\" >= 0",
+                  "name": "RewardRedemption_cost_nonnegative_f3644a02",
+                  "prefix": "RewardRedemption_cost_nonnegative"
+                },
+                {
+                  "expression": "(\"status\" = 'PENDING' AND \"processedBy\" IS NULL AND \"processedAt\" IS NULL) OR (\"status\" <> 'PENDING' AND \"processedBy\" IS NOT NULL AND \"processedAt\" IS NOT NULL)",
+                  "name": "RewardRedemption_processed_fields_consistent_e943fa6e",
+                  "prefix": "RewardRedemption_processed_fields_consistent"
+                },
+                {
+                  "expression": "\"status\" IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED')",
+                  "name": "RewardRedemption_status_check_57fe5f48",
+                  "prefix": "RewardRedemption_status_check"
+                }
+              ],
+              "columns": {
+                "costSnapshot": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "idempotencyKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "processedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
+                "processedBy": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "requestedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "requestedBy": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "rewardId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PENDING"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "RewardRedemptionStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "RewardRedemption_householdId_idx_fb33d798"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Household"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "RewardRedemption_householdId_processedBy_idx_4761882a"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "processedBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "RewardRedemption_householdId_requestedBy_idx_7976d833"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "requestedBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "RewardRedemption_householdId_rewardId_idx_0e05831a"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "rewardId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Reward"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "RewardRedemption_processedBy_idx_ba432d1d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "processedBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "RewardRedemption_requestedBy_idx_e2539833"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "requestedBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "RewardRedemption"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId"
+                  ],
+                  "name": "RewardRedemption_householdId_idx_fb33d798",
+                  "prefix": "RewardRedemption_householdId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "processedBy"
+                  ],
+                  "name": "RewardRedemption_householdId_processedBy_idx_4761882a",
+                  "prefix": "RewardRedemption_householdId_processedBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "requestedAt"
+                  ],
+                  "name": "RewardRedemption_householdId_requestedAt_idx_5af6ae2e",
+                  "prefix": "RewardRedemption_householdId_requestedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "requestedBy"
+                  ],
+                  "name": "RewardRedemption_householdId_requestedBy_idx_7976d833",
+                  "prefix": "RewardRedemption_householdId_requestedBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "requestedBy",
+                    "status"
+                  ],
+                  "name": "RewardRedemption_householdId_requestedBy_status_idx_960f3b41",
+                  "prefix": "RewardRedemption_householdId_requestedBy_status_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "rewardId"
+                  ],
+                  "name": "RewardRedemption_householdId_rewardId_idx_0e05831a",
+                  "prefix": "RewardRedemption_householdId_rewardId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "processedBy"
+                  ],
+                  "name": "RewardRedemption_processedBy_idx_ba432d1d",
+                  "prefix": "RewardRedemption_processedBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "requestedBy"
+                  ],
+                  "name": "RewardRedemption_requestedBy_idx_e2539833",
+                  "prefix": "RewardRedemption_requestedBy_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "idempotencyKey"
+                  ]
+                }
+              ]
             },
             "Task": {
               "checks": [
@@ -3131,7 +3964,18 @@
               "kind": "valueSet",
               "values": [
                 "TASK_COMPLETION",
-                "TASK_REVERSAL"
+                "TASK_REVERSAL",
+                "REWARD_REDEMPTION",
+                "REWARD_REFUND"
+              ]
+            },
+            "RewardRedemptionStatus": {
+              "kind": "valueSet",
+              "values": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED"
               ]
             },
             "TaskPriority": {
@@ -3165,7 +4009,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c389e6008430feb4aea75d7f6fc921dc9afc6fc3529d1751a88dcc75f5c60740"
+    "storageHash": "5aab00173af2e30483f7ce90e06260583395cac3dc78f6dcccac70638b055f40"
   },
   "execution": {
     "executionHash": "b20af5f1315aed8487bdc75829eb66fa3ce89ad446d0ff9b4fb967b68c5aceff",

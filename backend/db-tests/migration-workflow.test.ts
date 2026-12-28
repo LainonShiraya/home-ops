@@ -10,10 +10,17 @@ const postgresUser = 'homeops_migration_test';
 const postgresPassword = 'homeops_migration_test_only';
 const baselineDirectory = '20261227T1712_initial_baseline';
 const membershipDirectory = '20261227T1813_add_membership_integrity';
+const tasksPointsDirectory = '20261228T1103_tasks_points';
+const nonnegativePointsDirectory = '20261228T1121_prevent_negative_points';
+const rewardsDirectory = '20261228T1217_rewards_redemptions';
 const baselineHash = '234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13';
 const membershipHash = 'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49';
+const tasksPointsHash = '229dacd6ebacfc7e2fe69856f9935fa43753278047ce51858a6c32124b62ca5e';
+const finalHash = 'c389e6008430feb4aea75d7f6fc921dc9afc6fc3529d1751a88dcc75f5c60740';
+const rewardsHash = '5aab00173af2e30483f7ce90e06260583395cac3dc78f6dcccac70638b055f40';
 const baselineSnapshotDirectory = baselineHash;
 const membershipSnapshotDirectory = membershipHash;
+const tasksPointsSnapshotDirectory = tasksPointsHash;
 type DisposableDatabase = { name: string; url: string };
 type FixtureIds = {
   users: string[];
@@ -227,6 +234,129 @@ async function applyMembershipMigration(url: string) {
   const result = runPrisma(['db', 'migrate', '--to', 'phase1b1-test'], url);
   expectPrismaSuccess(result, 'Applying Phase 1B.1 migration');
   assertMigrationStatus(url, 'up-to-date', 'applied');
+}
+
+async function applyTasksPointsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'phase1b2-schema-test'], url);
+  expectPrismaSuccess(result, 'Applying Phase 1B.2 task and points schema migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1b2-schema-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  const migration = status.migrations?.find((item) => item.dirName === tasksPointsDirectory);
+  expect(migration?.status).toBe('applied');
+}
+
+async function applyFinalPointsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'phase1b2-test'], url);
+  expectPrismaSuccess(result, 'Applying Phase 1B.2 nonnegative-balance migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1b2-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === nonnegativePointsDirectory)?.status).toBe('applied');
+}
+
+async function applyRewardsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'phase1b3-test'], url);
+  expectPrismaSuccess(result, 'Applying Phase 1B.3 rewards migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1b3-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === rewardsDirectory)?.status).toBe('applied');
+}
+
+async function expectTasksPointsSchema(client: Client) {
+  const tables = await client.query(
+    `SELECT table_name FROM information_schema.tables
+     WHERE table_schema = 'public' AND table_name = ANY($1::text[])`,
+    [['TaskCompletion', 'PointsTransaction']],
+  );
+  expect(tables.rows.map((row) => row.table_name).sort()).toEqual(['PointsTransaction', 'TaskCompletion']);
+  const taskForeignKey = await client.query(
+    `SELECT conname, pg_get_constraintdef(oid) AS definition
+     FROM pg_constraint WHERE conrelid = 'public."Task"'::regclass
+       AND conname = 'Task_householdId_pointsAwardedTo_fkey'`,
+  );
+  expect(taskForeignKey.rows).toHaveLength(1);
+  expect(taskForeignKey.rows[0].definition).toContain('"HouseholdMember"');
+  expect(taskForeignKey.rows[0].definition).toContain('RESTRICT');
+  const constraints = await client.query(
+    `SELECT conname FROM pg_constraint WHERE conrelid IN (
+       'public."TaskCompletion"'::regclass, 'public."PointsTransaction"'::regclass
+     )`,
+  );
+  const names = new Set(constraints.rows.map((row) => row.conname));
+  for (const name of [
+    'TaskCompletion_reopen_fields_consistent_981c23a5',
+    'PointsTransaction_amount_matches_type_574de472',
+    'PointsTransaction_householdId_taskCompletionId_fkey',
+    'PointsTransaction_householdId_userId_fkey',
+  ]) expect(names.has(name), `missing Phase 1B.2 constraint ${name}`).toBe(true);
+  const balanceCheck = await client.query(
+    `SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint
+     WHERE conrelid = 'public."HouseholdPoints"'::regclass
+       AND conname = 'HouseholdPoints_points_nonnegative_2f2703ae'`,
+  );
+  expect(balanceCheck.rows).toHaveLength(1);
+  expect(balanceCheck.rows[0].definition).toContain('points >= 0');
+  const recipientIndex = await client.query(
+    `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+       AND indexname = 'TaskCompletion_one_open_completion_bd018934'`,
+  );
+  expect(recipientIndex.rows).toHaveLength(1);
+  expect(recipientIndex.rows[0].indexdef).toContain('UNIQUE');
+  expect(recipientIndex.rows[0].indexdef).toContain('reopenedAt');
+}
+
+async function expectRewardsSchema(client: Client) {
+  const table = await client.query(
+    `SELECT table_name FROM information_schema.tables
+     WHERE table_schema = 'public' AND table_name = 'RewardRedemption'`,
+  );
+  expect(table.rows).toHaveLength(1);
+  const archivedAt = await client.query(
+    `SELECT is_nullable, column_default FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'Reward' AND column_name = 'archivedAt'`,
+  );
+  expect(archivedAt.rows).toEqual([{ is_nullable: 'YES', column_default: null }]);
+  const constraints = await client.query(
+    `SELECT conname, contype FROM pg_constraint
+     WHERE conrelid IN ('public."Reward"'::regclass, 'public."RewardRedemption"'::regclass,
+                        'public."PointsTransaction"'::regclass)`,
+  );
+  const names = new Map(constraints.rows.map((row) => [row.conname, row.contype]));
+  for (const [name, type] of [
+    ['Reward_cost_nonnegative_f4fe5b8d', 'c'],
+    ['RewardRedemption_cost_nonnegative_f3644a02', 'c'],
+    ['RewardRedemption_processed_fields_consistent_e943fa6e', 'c'],
+    ['PointsTransaction_source_matches_type_9b06f0fe', 'c'],
+    ['PointsTransaction_householdId_rewardRedemptionId_fkey', 'f'],
+    ['Reward_createdBy_fkey', 'f'],
+    ['Reward_householdId_createdBy_fkey', 'f'],
+    ['RewardRedemption_householdId_fkey', 'f'],
+    ['RewardRedemption_householdId_requestedBy_fkey', 'f'],
+    ['RewardRedemption_householdId_processedBy_fkey', 'f'],
+    ['RewardRedemption_householdId_rewardId_fkey', 'f'],
+  ] as const) expect(names.get(name), `missing reward constraint ${name}`).toBe(type);
+  const amountCheck = await client.query(
+    `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+     WHERE conrelid = 'public."PointsTransaction"'::regclass
+       AND conname = 'PointsTransaction_amount_matches_type_574de472'`,
+  );
+  expect(amountCheck.rows).toHaveLength(1);
+  expect(amountCheck.rows[0].definition).toContain('REWARD_REDEMPTION');
+  const idempotencyConstraint = await client.query(
+    `SELECT contype FROM pg_constraint
+     WHERE conrelid = 'public."RewardRedemption"'::regclass
+       AND conname = 'RewardRedemption_householdId_idempotencyKey_key'`,
+  );
+  expect(idempotencyConstraint.rows).toEqual([{ contype: 'u' }]);
+  const indexes = await client.query(
+    `SELECT indexname, indexdef FROM pg_indexes
+     WHERE schemaname = 'public' AND indexname = ANY($1::text[])`,
+    [[
+      'RewardRedemption_householdId_requestedAt_idx_5af6ae2e',
+      'RewardRedemption_householdId_requestedBy_status_idx_960f3b41',
+      'PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225',
+    ]],
+  );
+  expect(indexes.rows).toHaveLength(3);
 }
 
 async function hasColumn(client: Client, table: string, column: string) {
@@ -497,7 +627,10 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     for (const migration of [baselineDirectory, membershipDirectory]) {
       await cp(path.join(sourceApp, migration), path.join(targetApp, migration), { recursive: true });
     }
-    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory]) {
+    await cp(path.join(sourceApp, tasksPointsDirectory), path.join(targetApp, tasksPointsDirectory), { recursive: true });
+    await cp(path.join(sourceApp, nonnegativePointsDirectory), path.join(targetApp, nonnegativePointsDirectory), { recursive: true });
+    await cp(path.join(sourceApp, rewardsDirectory), path.join(targetApp, rewardsDirectory), { recursive: true });
+    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash]) {
       await cp(
         path.join(sourceMigrations, 'snapshots', snapshot),
         path.join(temporaryMigrationDirectory, 'snapshots', snapshot),
@@ -511,6 +644,18 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await writeFile(
       path.join(targetApp, 'refs', 'phase1b1-test.json'),
       JSON.stringify({ formatVersion: 1, hash: membershipHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'phase1b2-schema-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: tasksPointsHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'phase1b2-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: finalHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'phase1b3-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: rewardsHash, invariants: [] }, null, 2),
     );
 
     temporaryConfigPath = path.join(temporaryRoot, 'prisma.migration-test.config.ts');
@@ -581,7 +726,7 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     if (errors.length > 0) throw new Error(errors.join('\n'));
   }, 60_000);
 
-  it('initializes an empty database through Phase 1A and Phase 1B.1 and verifies the final schema', async () => {
+  it('initializes an empty database through Phase 1A and Phases 1B.1–1B.3 and verifies the final schema', async () => {
     const database = await createDatabase();
     try {
       const empty = await withClient(database.url, async (client) =>
@@ -595,7 +740,14 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       );
       expect(baselineState.state).toBe('up-to-date');
       await applyMembershipMigration(database.url);
-      await withClient(database.url, expectMembershipSchema);
+      await applyTasksPointsMigration(database.url);
+      await applyFinalPointsMigration(database.url);
+      await applyRewardsMigration(database.url);
+      await withClient(database.url, async (client) => {
+        await expectMembershipSchema(client);
+        await expectTasksPointsSchema(client);
+        await expectRewardsSchema(client);
+      });
     } finally {
       await dropDatabase(database.name);
     }
@@ -612,6 +764,9 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
         before = await dataSnapshotForComparison(client);
       });
       await applyMembershipMigration(database.url);
+      await applyTasksPointsMigration(database.url);
+      await applyFinalPointsMigration(database.url);
+      await applyRewardsMigration(database.url);
       await withClient(database.url, async (client) => {
         expect(await dataSnapshotForComparison(client)).toEqual(before!);
         const memberships = await client.query(
@@ -635,6 +790,66 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
           { id: 'points_b_owner', points: 35 },
         ]);
         await expectMembershipSchema(client);
+        await expectTasksPointsSchema(client);
+        await expectRewardsSchema(client);
+      });
+    } finally {
+      await dropDatabase(database.name);
+    }
+  });
+
+  it('preserves existing task ledger rows and balances while extending PointsTransaction for rewards', async () => {
+    const database = await createDatabase();
+    try {
+      await applyBaseline(database.url);
+      let ids: FixtureIds;
+      await withClient(database.url, async (client) => {
+        ids = await insertConsistentFixture(client);
+      });
+      await applyMembershipMigration(database.url);
+      await applyTasksPointsMigration(database.url);
+      await applyFinalPointsMigration(database.url);
+      await withClient(database.url, async (client) => {
+        const householdId = ids!.households[0];
+        const taskId = ids!.tasks[0];
+        const assigneeId = ids!.users[1];
+        const key = 'cd44b5de-d227-4e84-9cbd-1eb3cfdfe98e';
+        await client.query('UPDATE "Task" SET "status" = \'COMPLETED\' WHERE "id" = $1', [taskId]);
+        await client.query(
+          `INSERT INTO "TaskCompletion" ("id", "householdId", "taskId", "completedBy", "awardedTo",
+             "pointsAwarded", "idempotencyKey") VALUES ('completion_before_rewards', $1, $2, $3, $3, 10, $4)`,
+          [householdId, taskId, assigneeId, key],
+        );
+        await client.query(
+          `INSERT INTO "PointsTransaction" ("id", "householdId", "userId", "taskCompletionId", "amount",
+             "type", "idempotencyKey") VALUES ('transaction_before_rewards', $1, $2,
+             'completion_before_rewards', 10, 'TASK_COMPLETION', $3)`,
+          [householdId, assigneeId, key],
+        );
+        await client.query(
+          'UPDATE "HouseholdPoints" SET "points" = "points" + 10 WHERE "householdId" = $1 AND "userId" = $2',
+          [householdId, assigneeId],
+        );
+      });
+      await applyRewardsMigration(database.url);
+      await withClient(database.url, async (client) => {
+        await expectRewardsSchema(client);
+        const ledger = await client.query(
+          `SELECT "id", "amount", "type", "taskCompletionId", "rewardRedemptionId"
+           FROM "PointsTransaction" WHERE "id" = 'transaction_before_rewards'`,
+        );
+        expect(ledger.rows).toEqual([{
+          id: 'transaction_before_rewards',
+          amount: 10,
+          type: 'TASK_COMPLETION',
+          taskCompletionId: 'completion_before_rewards',
+          rewardRedemptionId: null,
+        }]);
+        const points = await client.query(
+          'SELECT "points" FROM "HouseholdPoints" WHERE "id" = $1',
+          ['points_a_member'],
+        );
+        expect(points.rows[0].points).toBe(90);
       });
     } finally {
       await dropDatabase(database.name);
@@ -662,4 +877,77 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       }
     },
   );
+
+  it('rejects a legacy points recipient from another household atomically', async () => {
+    const database = await createDatabase();
+    try {
+      await applyBaseline(database.url);
+      await applyMembershipMigration(database.url);
+      await withClient(database.url, async (client) => {
+        const ids = await insertConsistentFixture(client);
+        await client.query('UPDATE "Task" SET "pointsAwardedTo" = $1 WHERE "id" = $2', [ids.users[3], ids.tasks[0]]);
+      });
+
+      const before = await withClient(database.url, dataSnapshotForComparison);
+      const result = runPrisma(['db', 'migrate', '--to', 'phase1b2-test'], database.url);
+      expect(result.status, `Phase 1B.2 migration unexpectedly succeeded.\n${result.combined}`).not.toBe(0);
+      expect(result.combined).toContain('Task_householdId_pointsAwardedTo_fkey');
+      await withClient(database.url, async (client) => {
+        expect(await dataSnapshotForComparison(client)).toEqual(before);
+        const createdTables = await client.query(
+          `SELECT count(*)::int AS count FROM information_schema.tables
+           WHERE table_schema = 'public' AND table_name = ANY($1::text[])`,
+          [['TaskCompletion', 'PointsTransaction']],
+        );
+        expect(createdTables.rows[0].count).toBe(0);
+        const recipientConstraint = await client.query(
+          `SELECT count(*)::int AS count FROM pg_constraint
+           WHERE conname = 'Task_householdId_pointsAwardedTo_fkey'`,
+        );
+        expect(recipientConstraint.rows[0].count).toBe(0);
+      });
+      const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1b2-test', '--json'], database.url));
+      expect(status.state).toBe('pending');
+      expect(status.migrations?.find((item) => item.dirName === tasksPointsDirectory)?.status).toBe('pending');
+      expect(status.migrations?.find((item) => item.dirName === nonnegativePointsDirectory)?.status).toBe('pending');
+    } finally {
+      await dropDatabase(database.name);
+    }
+  });
+
+  it('refuses to add the nonnegative balance constraint when a legacy balance is negative', async () => {
+    const database = await createDatabase();
+    try {
+      await applyBaseline(database.url);
+      await applyMembershipMigration(database.url);
+      await withClient(database.url, async (client) => {
+        const ids = await insertConsistentFixture(client);
+        await client.query('UPDATE "HouseholdPoints" SET "points" = -1 WHERE "id" = $1', [ids.points[0]]);
+      });
+      await applyTasksPointsMigration(database.url);
+
+      const before = await withClient(database.url, async (client) => {
+        const result = await client.query('SELECT "id", "points" FROM "HouseholdPoints" ORDER BY "id"');
+        return result.rows;
+      });
+      const result = runPrisma(['db', 'migrate', '--to', 'phase1b2-test'], database.url);
+      expect(result.status, `Nonnegative balance migration unexpectedly succeeded.\n${result.combined}`).not.toBe(0);
+      expect(result.combined).toContain('HouseholdPoints_points_nonnegative_2f2703ae');
+      await withClient(database.url, async (client) => {
+        const after = await client.query('SELECT "id", "points" FROM "HouseholdPoints" ORDER BY "id"');
+        expect(after.rows).toEqual(before);
+        const constraint = await client.query(
+          `SELECT count(*)::int AS count FROM pg_constraint
+           WHERE conname = 'HouseholdPoints_points_nonnegative_2f2703ae'`,
+        );
+        expect(constraint.rows[0].count).toBe(0);
+      });
+      const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1b2-test', '--json'], database.url));
+      expect(status.state).toBe('pending');
+      expect(status.migrations?.find((item) => item.dirName === tasksPointsDirectory)?.status).toBe('applied');
+      expect(status.migrations?.find((item) => item.dirName === nonnegativePointsDirectory)?.status).toBe('pending');
+    } finally {
+      await dropDatabase(database.name);
+    }
+  });
 });

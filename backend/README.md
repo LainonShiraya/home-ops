@@ -65,6 +65,13 @@ To inspect a database’s migration state, provide its connection explicitly:
 npm run migration:status -- --db $env:DATABASE_URL
 ```
 
+For subsequent schema changes, name the starting contract explicitly (for this repository, the production ref):
+
+```powershell
+npm run migration:plan -- --from production --name describe-the-change
+npm run migration:check
+```
+
 ## Run the API
 
 ```powershell
@@ -79,13 +86,11 @@ The membership row is retained when a person leaves or is removed. `status` reco
 
 The database's partial unique index prevents more than one `OWNER` with `ACTIVE` status per household, and a check prevents an owner row from being changed to another status. These constraints do not ensure that a household has at least one active owner. The application must create a household and its owner membership together and transfer ownership in a serialized transaction. Household services and authentication are not implemented yet, so the exact-one-owner invariant is not currently guaranteed by an application write path.
 
-Composite foreign keys require task creators, task assignees, reward creators, and point-account users to have a membership row in the same household. They do not prove that the membership is currently `ACTIVE` and do not provide authorization. Future authenticated services must verify household context, active membership, and owner/admin rights on every operation. They must scope task and reward access by household and serialize owner transfers.
-
-`Task.pointsAwardedTo` is not yet constrained to a member of the task household. Address that cross-household integrity gap in Phase 1B.2 with the points model work; Phase 1B.1 intentionally leaves it unchanged.
+Composite foreign keys require task creators, task assignees, task point recipients, reward creators, reward redemption requesters/processors, and point-account users to have a membership row in the same household. They do not prove that the membership is currently `ACTIVE` and do not provide authorization. Services verify active membership and role for every operation. Household owner transfers still need to be serialized by the future membership service.
 
 The Phase 1B.1 migration only adds lifecycle columns, indexes, checks, and foreign keys. It does not repair or delete records. PostgreSQL rejects the migration if existing rows violate the owner uniqueness or household membership constraints; inspect and resolve such rows explicitly before retrying. Do not apply it to a database whose contents have not been verified.
 
-The PostgreSQL integrity tests require an explicitly set `PHASE1B1_TEST_DATABASE_URL`. The test config accepts only loopback PostgreSQL and a database name beginning with `homeops_phase1b1_`:
+The PostgreSQL integration tests require an explicitly set `PHASE1B1_TEST_DATABASE_URL`. This name is retained for compatibility with the Phase 1B.1 suite; it must point only to a disposable, loopback database whose name begins with `homeops_phase1b1_`. Run the Phase 1A, 1B.1, 1B.2, and 1B.3 migrations on that database before `test:db`. The config assigns this validated URL to the Prisma runtime directly, so tests do not fall back to the application database URL.
 
 ```powershell
 $env:PHASE1B1_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:<port>/homeops_phase1b1_integrity"
@@ -117,3 +122,30 @@ Available routes:
 Completion and reopening require an `Idempotency-Key` header containing a UUID. A retry with the same key returns the stored completion. Each new completion after a reopen is a separate historical event. The points ledger and cached balance update in one PostgreSQL transaction; concurrent completion/reopen requests serialize on the task row. A reopen is rejected with `409` if the recipient has spent the awarded points, and the balance cannot become negative. A completed legacy task with no `TaskCompletion` cannot be reopened because the migration intentionally does not invent historical point transactions. New task completion/reversal events are in `PointsTransaction`; existing balances remain unchanged and have no fabricated ledger entries.
 
 The Phase 1B.2 migrations do not rewrite existing data. The migration will stop safely if a legacy `Task.pointsAwardedTo` points outside its household or if an existing `HouseholdPoints.points` value is negative; resolve those records explicitly before retrying.
+
+## Rewards
+
+Rewards are scoped to a household. Only an active `OWNER` or `ADMIN` can create, edit, or archive rewards and approve/reject redemptions. Any active member can request a redemption; members can view their own requests, while owners and admins can view all household requests. The actor always comes from the trusted request context.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/households/:householdId/rewards` | List active rewards |
+| `POST` | `/rewards` | Create a reward with `householdId`, `title`, optional `description`, and nonnegative `cost` |
+| `PATCH` | `/rewards/:id` | Edit title, description, or current cost |
+| `DELETE` | `/rewards/:id` | Archive a reward while retaining its redemption history |
+| `GET` | `/households/:householdId/redemptions` | List the actor's requests, or all requests for an owner/admin |
+| `POST` | `/rewards/:id/redemptions` | Request redemption; requires an UUID `Idempotency-Key` header |
+| `POST` | `/redemptions/:id/approve` | Approve a pending request without refunding its debit |
+| `POST` | `/redemptions/:id/reject` | Reject a pending request and refund its snapshotted cost |
+| `POST` | `/redemptions/:id/cancel` | Cancel a pending request and refund its snapshotted cost |
+
+The redemption, its negative `REWARD_REDEMPTION` ledger entry, and the balance debit commit atomically. Rejection or cancellation records a positive `REWARD_REFUND` entry referencing the original debit and credits the same shared `HouseholdPoints` balance in that transaction. A row lock and terminal status prevent a redemption from being settled twice. Price edits do not change `costSnapshot`. Rewards are archived instead of physically deleted, preserving existing redemption references. Zero-cost rewards create a redemption without a zero-value ledger entry.
+
+For example, after authentication is connected, a client can complete a task with:
+
+```http
+POST /tasks/6d7f0b37-a678-43b4-9cb6-d3ddf31ec7cc/complete
+Idempotency-Key: 41bad978-3dc9-4c85-9157-42d1de310c3b
+```
+
+The household points and rewards workflow tests require the same isolated disposable PostgreSQL setup as `test:db`; the migration workflow suite also verifies a fresh Phase 1A → 1B.1 → 1B.2 → 1B.3 initialization and preservation of existing task-ledger rows.

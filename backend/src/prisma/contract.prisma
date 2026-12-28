@@ -21,6 +21,15 @@ enum MembershipStatus {
 enum PointsTransactionType {
   TASK_COMPLETION
   TASK_REVERSAL
+  REWARD_REDEMPTION
+  REWARD_REFUND
+}
+
+enum RewardRedemptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
 }
 
 enum TaskStatus {
@@ -58,6 +67,9 @@ model User {
   awardedTaskCompletions TaskCompletion[] @relation("TaskCompletionRecipient")
   reopenedTaskCompletions TaskCompletion[] @relation("TaskCompletionReopener")
   pointTransactions PointsTransaction[]
+  createdRewards Reward[] @relation("RewardCreatorUser")
+  rewardRedemptions RewardRedemption[] @relation("RedemptionRequester")
+  processedRedemptions RewardRedemption[] @relation("RedemptionProcessor")
 }
 
 model Household {
@@ -71,6 +83,7 @@ model Household {
   rewards Reward[]
   points  HouseholdPoints[]
   transactions PointsTransaction[]
+  rewardRedemptions RewardRedemption[] @relation("RewardRedemptionHousehold")
 }
 
 model HouseholdMember {
@@ -88,13 +101,15 @@ model HouseholdMember {
 
   createdTasks   Task[] @relation("TaskCreatorMembership")
   assignedTasks  Task[] @relation("TaskAssigneeMembership")
-  createdRewards Reward[]
+  createdRewards Reward[] @relation("RewardCreatorMembership")
   points         HouseholdPoints[]
   awardedTasks   Task[] @relation("TaskPointsRecipient")
   completionsBy  TaskCompletion[] @relation("TaskCompletionActorMembership")
   completionsFor TaskCompletion[] @relation("TaskCompletionRecipientMembership")
   reopeningsBy   TaskCompletion[] @relation("TaskCompletionReopenerMembership")
   transactions   PointsTransaction[]
+  requestedRedemptions RewardRedemption[] @relation("RedemptionRequesterMembership")
+  processedRedemptions RewardRedemption[] @relation("RedemptionProcessorMembership")
 
   @@unique([householdId, userId])
   @@index([householdId], unique: true,
@@ -181,7 +196,8 @@ model PointsTransaction {
   id                    String @id
   householdId           String
   userId                String
-  taskCompletionId      String
+  taskCompletionId      String?
+  rewardRedemptionId    String?
   amount                Int
   type                  PointsTransactionType
   idempotencyKey        String
@@ -191,17 +207,20 @@ model PointsTransaction {
   household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
   member HouseholdMember @relation(fields: [householdId, userId], references: [householdId, userId], onDelete: Restrict)
-  completion TaskCompletion @relation(fields: [householdId, taskCompletionId], references: [householdId, id], onDelete: Restrict)
+  completion TaskCompletion? @relation(fields: [householdId, taskCompletionId], references: [householdId, id], onDelete: Restrict)
+  rewardRedemption RewardRedemption? @relation(fields: [householdId, rewardRedemptionId], references: [householdId, id], onDelete: Restrict)
   reverses PointsTransaction? @relation("PointsTransactionReversal", fields: [householdId, reversesTransactionId], references: [householdId, id], onDelete: Restrict)
   reversal PointsTransaction? @relation("PointsTransactionReversal")
 
   @@unique([householdId, id])
   @@unique([householdId, idempotencyKey])
   @@unique([taskCompletionId, type])
+  @@unique([rewardRedemptionId, type])
   @@unique([householdId, reversesTransactionId])
   @@index([householdId, userId, createdAt])
   @@index([taskCompletionId])
-  @@check(expression: sql`("type" = 'TASK_COMPLETION' AND "amount" > 0) OR ("type" = 'TASK_REVERSAL' AND "amount" < 0)`, name: "PointsTransaction_amount_matches_type")
+  @@check(expression: sql`("type" IN ('TASK_COMPLETION', 'REWARD_REFUND') AND "amount" > 0) OR ("type" IN ('TASK_REVERSAL', 'REWARD_REDEMPTION') AND "amount" < 0)`, name: "PointsTransaction_amount_matches_type")
+  @@check(expression: sql`("type" IN ('TASK_COMPLETION', 'TASK_REVERSAL') AND "taskCompletionId" IS NOT NULL AND "rewardRedemptionId" IS NULL) OR ("type" IN ('REWARD_REDEMPTION', 'REWARD_REFUND') AND "taskCompletionId" IS NULL AND "rewardRedemptionId" IS NOT NULL)`, name: "PointsTransaction_source_matches_type")
 }
 
 model Reward {
@@ -211,12 +230,47 @@ model Reward {
   description String?
   cost        Int
   createdBy   String
+  archivedAt  TimestamptzString?
 
   household Household @relation(fields: [householdId], references: [id])
-  creator   HouseholdMember @relation(fields: [householdId, createdBy],
+  creator   HouseholdMember @relation("RewardCreatorMembership", fields: [householdId, createdBy],
     references: [householdId, userId],
     onDelete: Restrict)
+  creatorUser User @relation("RewardCreatorUser", fields: [createdBy], references: [id], onDelete: Restrict)
+  redemptions RewardRedemption[]
 
+  @@unique([householdId, id])
+  @@check(expression: sql`"cost" >= 0`, name: "Reward_cost_nonnegative")
+}
+
+model RewardRedemption {
+  id              String @id
+  householdId     String
+  rewardId        String
+  requestedBy     String
+  costSnapshot    Int
+  status          RewardRedemptionStatus @default(PENDING)
+  idempotencyKey  String
+  requestedAt     TimestamptzString @default(now())
+  processedBy     String?
+  processedAt     TimestamptzString?
+
+  household Household @relation("RewardRedemptionHousehold", fields: [householdId], references: [id], onDelete: Restrict)
+  reward Reward @relation(fields: [householdId, rewardId], references: [householdId, id], onDelete: Restrict)
+  requester User @relation("RedemptionRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  requesterMembership HouseholdMember @relation("RedemptionRequesterMembership",
+    fields: [householdId, requestedBy], references: [householdId, userId], onDelete: Restrict)
+  processor User? @relation("RedemptionProcessor", fields: [processedBy], references: [id], onDelete: Restrict)
+  processorMembership HouseholdMember? @relation("RedemptionProcessorMembership",
+    fields: [householdId, processedBy], references: [householdId, userId], onDelete: Restrict)
+  transactions PointsTransaction[]
+
+  @@unique([householdId, id])
+  @@unique([householdId, idempotencyKey])
+  @@index([householdId, requestedAt])
+  @@index([householdId, requestedBy, status])
+  @@check(expression: sql`"costSnapshot" >= 0`, name: "RewardRedemption_cost_nonnegative")
+  @@check(expression: sql`("status" = 'PENDING' AND "processedBy" IS NULL AND "processedAt" IS NULL) OR ("status" <> 'PENDING' AND "processedBy" IS NOT NULL AND "processedAt" IS NOT NULL)`, name: "RewardRedemption_processed_fields_consistent")
 }
 
 model HouseholdPoints {
