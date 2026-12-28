@@ -1,0 +1,1604 @@
+[
+  {
+    "id": "dropCheckConstraint.PointsTransaction.PointsTransaction_amount_matches_type_04f0e407",
+    "label": "Drop check constraint \"PointsTransaction_amount_matches_type_04f0e407\" on \"PointsTransaction\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "PointsTransaction_amount_matches_type_04f0e407",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_amount_matches_type_04f0e407\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_amount_matches_type_04f0e407",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"PointsTransaction_amount_matches_type_04f0e407\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"PointsTransaction_amount_matches_type_04f0e407\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" DROP CONSTRAINT \"PointsTransaction_amount_matches_type_04f0e407\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"PointsTransaction_amount_matches_type_04f0e407\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_amount_matches_type_04f0e407",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_amount_matches_type_04f0e407\" on \"PointsTransaction\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.PointsTransaction.PointsTransaction_type_check_e62364ec",
+    "label": "Drop check constraint \"PointsTransaction_type_check_e62364ec\" on \"PointsTransaction\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "PointsTransaction_type_check_e62364ec",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_type_check_e62364ec\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_type_check_e62364ec",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"PointsTransaction_type_check_e62364ec\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"PointsTransaction_type_check_e62364ec\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" DROP CONSTRAINT \"PointsTransaction_type_check_e62364ec\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"PointsTransaction_type_check_e62364ec\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_type_check_e62364ec",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_type_check_e62364ec\" on \"PointsTransaction\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.RewardRedemption",
+    "label": "Create table \"RewardRedemption\"",
+    "summary": "Creates table \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RewardRedemption\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RewardRedemption\"",
+        "sql": "CREATE TABLE \"public\".\"RewardRedemption\" (\n  \"costSnapshot\" int4 NOT NULL,\n  \"householdId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"processedAt\" timestamptz,\n  \"processedBy\" text,\n  \"requestedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"requestedBy\" text NOT NULL,\n  \"rewardId\" text NOT NULL,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"RewardRedemption_cost_nonnegative_f3644a02\" CHECK (\"costSnapshot\" >= 0),\n  CONSTRAINT \"RewardRedemption_processed_fields_consistent_e943fa6e\" CHECK ((\"status\" = 'PENDING' AND \"processedBy\" IS NULL AND \"processedAt\" IS NULL) OR (\"status\" <> 'PENDING' AND \"processedBy\" IS NOT NULL AND \"processedAt\" IS NOT NULL)),\n  CONSTRAINT \"RewardRedemption_status_check_57fe5f48\" CHECK (\"status\" IN ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RewardRedemption\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"RewardRedemption\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.PointsTransaction.rewardRedemptionId",
+    "label": "Add column \"rewardRedemptionId\" to \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rewardRedemptionId",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rewardRedemptionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PointsTransaction",
+          "rewardRedemptionId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"rewardRedemptionId\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"rewardRedemptionId\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD COLUMN \"rewardRedemptionId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rewardRedemptionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PointsTransaction",
+          "rewardRedemptionId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"rewardRedemptionId\" on \"PointsTransaction\""
+        }
+      },
+      {
+        "description": "verify column \"rewardRedemptionId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "PointsTransaction",
+          "rewardRedemptionId",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Reward.archivedAt",
+    "label": "Add column \"archivedAt\" to \"Reward\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "archivedAt",
+        "table": "Reward"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"archivedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reward",
+          "archivedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"archivedAt\" on \"Reward\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"archivedAt\"",
+        "sql": "ALTER TABLE \"public\".\"Reward\" ADD COLUMN \"archivedAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"archivedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Reward",
+          "archivedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"archivedAt\" on \"Reward\""
+        }
+      },
+      {
+        "description": "verify column \"archivedAt\" has type \"timestamp with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Reward",
+          "archivedAt",
+          "timestamp with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.PointsTransaction.taskCompletionId",
+    "label": "Drop NOT NULL on \"PointsTransaction\".\"taskCompletionId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "taskCompletionId",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"taskCompletionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PointsTransaction",
+          "taskCompletionId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"taskCompletionId\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"taskCompletionId\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ALTER COLUMN \"taskCompletionId\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"taskCompletionId\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "PointsTransaction",
+          "taskCompletionId",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.PointsTransaction.PointsTransaction_amount_matches_type_574de472",
+    "label": "Add check constraint \"PointsTransaction_amount_matches_type_574de472\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "PointsTransaction_amount_matches_type_574de472",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_amount_matches_type_574de472\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_amount_matches_type_574de472",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_amount_matches_type_574de472\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"PointsTransaction_amount_matches_type_574de472\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_amount_matches_type_574de472\" CHECK ((\"type\" IN ('TASK_COMPLETION', 'REWARD_REFUND') AND \"amount\" > 0) OR (\"type\" IN ('TASK_REVERSAL', 'REWARD_REDEMPTION') AND \"amount\" < 0))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"PointsTransaction_amount_matches_type_574de472\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "PointsTransaction_amount_matches_type_574de472",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.PointsTransaction.PointsTransaction_source_matches_type_9b06f0fe",
+    "label": "Add check constraint \"PointsTransaction_source_matches_type_9b06f0fe\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "PointsTransaction_source_matches_type_9b06f0fe",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_source_matches_type_9b06f0fe\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_source_matches_type_9b06f0fe",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_source_matches_type_9b06f0fe\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"PointsTransaction_source_matches_type_9b06f0fe\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_source_matches_type_9b06f0fe\" CHECK ((\"type\" IN ('TASK_COMPLETION', 'TASK_REVERSAL') AND \"taskCompletionId\" IS NOT NULL AND \"rewardRedemptionId\" IS NULL) OR (\"type\" IN ('REWARD_REDEMPTION', 'REWARD_REFUND') AND \"taskCompletionId\" IS NULL AND \"rewardRedemptionId\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"PointsTransaction_source_matches_type_9b06f0fe\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "PointsTransaction_source_matches_type_9b06f0fe",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.PointsTransaction.PointsTransaction_type_check_aa23d3da",
+    "label": "Add check constraint \"PointsTransaction_type_check_aa23d3da\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "PointsTransaction_type_check_aa23d3da",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_type_check_aa23d3da\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_type_check_aa23d3da",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_type_check_aa23d3da\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"PointsTransaction_type_check_aa23d3da\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_type_check_aa23d3da\" CHECK (\"type\" IN ('TASK_COMPLETION', 'TASK_REVERSAL', 'REWARD_REDEMPTION', 'REWARD_REFUND'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"PointsTransaction_type_check_aa23d3da\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "PointsTransaction_type_check_aa23d3da",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PointsTransaction.PointsTransaction_rewardRedemptionId_type_key",
+    "label": "Add unique constraint on \"PointsTransaction\" (rewardRedemptionId, type)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PointsTransaction_rewardRedemptionId_type_key",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_rewardRedemptionId_type_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_rewardRedemptionId_type_key",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_rewardRedemptionId_type_key\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PointsTransaction_rewardRedemptionId_type_key\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_rewardRedemptionId_type_key\" UNIQUE (\"rewardRedemptionId\", \"type\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PointsTransaction_rewardRedemptionId_type_key\" exists on (rewardRedemptionId, type)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PointsTransaction_rewardRedemptionId_type_key",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "u",
+          "[\"rewardRedemptionId\",\"type\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Reward.Reward_cost_nonnegative_f4fe5b8d",
+    "label": "Add check constraint \"Reward_cost_nonnegative_f4fe5b8d\" on \"Reward\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Reward_cost_nonnegative_f4fe5b8d",
+        "table": "Reward"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Reward_cost_nonnegative_f4fe5b8d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Reward_cost_nonnegative_f4fe5b8d",
+          "public",
+          "\"public\".\"Reward\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Reward_cost_nonnegative_f4fe5b8d\" on \"Reward\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Reward_cost_nonnegative_f4fe5b8d\"",
+        "sql": "ALTER TABLE \"public\".\"Reward\" ADD CONSTRAINT \"Reward_cost_nonnegative_f4fe5b8d\" CHECK (\"cost\" >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Reward_cost_nonnegative_f4fe5b8d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Reward_cost_nonnegative_f4fe5b8d",
+          "public",
+          "\"public\".\"Reward\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Reward.Reward_householdId_id_key",
+    "label": "Add unique constraint on \"Reward\" (householdId, id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Reward_householdId_id_key",
+        "table": "Reward"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Reward_householdId_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Reward_householdId_id_key",
+          "public",
+          "\"public\".\"Reward\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Reward_householdId_id_key\" on \"Reward\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Reward_householdId_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"Reward\" ADD CONSTRAINT \"Reward_householdId_id_key\" UNIQUE (\"householdId\", \"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Reward_householdId_id_key\" exists on (householdId, id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Reward_householdId_id_key",
+          "public",
+          "\"public\".\"Reward\"",
+          "u",
+          "[\"householdId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.RewardRedemption.RewardRedemption_householdId_id_key",
+    "label": "Add unique constraint on \"RewardRedemption\" (householdId, id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "RewardRedemption_householdId_id_key",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"RewardRedemption_householdId_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_id_key",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"RewardRedemption_householdId_id_key\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"RewardRedemption_householdId_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\" ADD CONSTRAINT \"RewardRedemption_householdId_id_key\" UNIQUE (\"householdId\", \"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"RewardRedemption_householdId_id_key\" exists on (householdId, id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_id_key",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "u",
+          "[\"householdId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.RewardRedemption.RewardRedemption_householdId_idempotencyKey_key",
+    "label": "Add unique constraint on \"RewardRedemption\" (householdId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "RewardRedemption_householdId_idempotencyKey_key",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"RewardRedemption_householdId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_idempotencyKey_key",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"RewardRedemption_householdId_idempotencyKey_key\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"RewardRedemption_householdId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\" ADD CONSTRAINT \"RewardRedemption_householdId_idempotencyKey_key\" UNIQUE (\"householdId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"RewardRedemption_householdId_idempotencyKey_key\" exists on (householdId, idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_idempotencyKey_key",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "u",
+          "[\"householdId\",\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225",
+    "label": "Create index \"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\"",
+        "sql": "CREATE INDEX \"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\" ON \"public\".\"PointsTransaction\" (\"householdId\", \"rewardRedemptionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_rewardRedemptionId_idx_aee4a225\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"householdId\",\"rewardRedemptionId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Reward.Reward_createdBy_idx_ba0f792f",
+    "label": "Create index \"Reward_createdBy_idx_ba0f792f\" on \"Reward\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Reward_createdBy_idx_ba0f792f",
+        "table": "Reward"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Reward_createdBy_idx_ba0f792f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Reward_createdBy_idx_ba0f792f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Reward_createdBy_idx_ba0f792f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Reward_createdBy_idx_ba0f792f\"",
+        "sql": "CREATE INDEX \"Reward_createdBy_idx_ba0f792f\" ON \"public\".\"Reward\" (\"createdBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Reward_createdBy_idx_ba0f792f\" exists on \"Reward\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Reward_createdBy_idx_ba0f792f\"",
+          "i",
+          "I",
+          "\"public\".\"Reward\"",
+          "btree",
+          "[\"createdBy\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_householdId_idx_fb33d798",
+    "label": "Create index \"RewardRedemption_householdId_idx_fb33d798\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_householdId_idx_fb33d798",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_householdId_idx_fb33d798\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_idx_fb33d798\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_householdId_idx_fb33d798\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_householdId_idx_fb33d798\"",
+        "sql": "CREATE INDEX \"RewardRedemption_householdId_idx_fb33d798\" ON \"public\".\"RewardRedemption\" (\"householdId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_householdId_idx_fb33d798\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_idx_fb33d798\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"householdId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_householdId_processedBy_idx_4761882a",
+    "label": "Create index \"RewardRedemption_householdId_processedBy_idx_4761882a\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_householdId_processedBy_idx_4761882a",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_householdId_processedBy_idx_4761882a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_processedBy_idx_4761882a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_householdId_processedBy_idx_4761882a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_householdId_processedBy_idx_4761882a\"",
+        "sql": "CREATE INDEX \"RewardRedemption_householdId_processedBy_idx_4761882a\" ON \"public\".\"RewardRedemption\" (\"householdId\", \"processedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_householdId_processedBy_idx_4761882a\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_processedBy_idx_4761882a\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"householdId\",\"processedBy\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_householdId_requestedAt_idx_5af6ae2e",
+    "label": "Create index \"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_householdId_requestedAt_idx_5af6ae2e",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\"",
+        "sql": "CREATE INDEX \"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\" ON \"public\".\"RewardRedemption\" (\"householdId\", \"requestedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_requestedAt_idx_5af6ae2e\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"householdId\",\"requestedAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_householdId_requestedBy_idx_7976d833",
+    "label": "Create index \"RewardRedemption_householdId_requestedBy_idx_7976d833\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_householdId_requestedBy_idx_7976d833",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_householdId_requestedBy_idx_7976d833\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_requestedBy_idx_7976d833\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_householdId_requestedBy_idx_7976d833\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_householdId_requestedBy_idx_7976d833\"",
+        "sql": "CREATE INDEX \"RewardRedemption_householdId_requestedBy_idx_7976d833\" ON \"public\".\"RewardRedemption\" (\"householdId\", \"requestedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_householdId_requestedBy_idx_7976d833\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_requestedBy_idx_7976d833\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"householdId\",\"requestedBy\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_householdId_requestedBy_status_idx_960f3b41",
+    "label": "Create index \"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_householdId_requestedBy_status_idx_960f3b41",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\"",
+        "sql": "CREATE INDEX \"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\" ON \"public\".\"RewardRedemption\" (\"householdId\", \"requestedBy\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_requestedBy_status_idx_960f3b41\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"householdId\",\"requestedBy\",\"status\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_householdId_rewardId_idx_0e05831a",
+    "label": "Create index \"RewardRedemption_householdId_rewardId_idx_0e05831a\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_householdId_rewardId_idx_0e05831a",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_householdId_rewardId_idx_0e05831a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_rewardId_idx_0e05831a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_householdId_rewardId_idx_0e05831a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_householdId_rewardId_idx_0e05831a\"",
+        "sql": "CREATE INDEX \"RewardRedemption_householdId_rewardId_idx_0e05831a\" ON \"public\".\"RewardRedemption\" (\"householdId\", \"rewardId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_householdId_rewardId_idx_0e05831a\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_householdId_rewardId_idx_0e05831a\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"householdId\",\"rewardId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_processedBy_idx_ba432d1d",
+    "label": "Create index \"RewardRedemption_processedBy_idx_ba432d1d\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_processedBy_idx_ba432d1d",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_processedBy_idx_ba432d1d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_processedBy_idx_ba432d1d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_processedBy_idx_ba432d1d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_processedBy_idx_ba432d1d\"",
+        "sql": "CREATE INDEX \"RewardRedemption_processedBy_idx_ba432d1d\" ON \"public\".\"RewardRedemption\" (\"processedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_processedBy_idx_ba432d1d\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_processedBy_idx_ba432d1d\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"processedBy\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RewardRedemption.RewardRedemption_requestedBy_idx_e2539833",
+    "label": "Create index \"RewardRedemption_requestedBy_idx_e2539833\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RewardRedemption_requestedBy_idx_e2539833",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RewardRedemption_requestedBy_idx_e2539833\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_requestedBy_idx_e2539833\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RewardRedemption_requestedBy_idx_e2539833\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RewardRedemption_requestedBy_idx_e2539833\"",
+        "sql": "CREATE INDEX \"RewardRedemption_requestedBy_idx_e2539833\" ON \"public\".\"RewardRedemption\" (\"requestedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RewardRedemption_requestedBy_idx_e2539833\" exists on \"RewardRedemption\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RewardRedemption_requestedBy_idx_e2539833\"",
+          "i",
+          "I",
+          "\"public\".\"RewardRedemption\"",
+          "btree",
+          "[\"requestedBy\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Reward.Reward_createdBy_fkey",
+    "label": "Add foreign key \"Reward_createdBy_fkey\" on \"Reward\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Reward_createdBy_fkey",
+        "table": "Reward"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Reward_createdBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Reward_createdBy_fkey",
+          "public",
+          "\"public\".\"Reward\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Reward_createdBy_fkey\" on \"Reward\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Reward_createdBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Reward\"\nADD CONSTRAINT \"Reward_createdBy_fkey\"\nFOREIGN KEY (\"createdBy\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Reward_createdBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Reward_createdBy_fkey",
+          "public",
+          "\"public\".\"Reward\"",
+          "f",
+          "[\"createdBy\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RewardRedemption.RewardRedemption_householdId_fkey",
+    "label": "Add foreign key \"RewardRedemption_householdId_fkey\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RewardRedemption_householdId_fkey",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RewardRedemption_householdId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RewardRedemption_householdId_fkey\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RewardRedemption_householdId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\"\nADD CONSTRAINT \"RewardRedemption_householdId_fkey\"\nFOREIGN KEY (\"householdId\")\nREFERENCES \"public\".\"Household\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RewardRedemption_householdId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "f",
+          "[\"householdId\"]",
+          "\"public\".\"Household\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RewardRedemption.RewardRedemption_householdId_processedBy_fkey",
+    "label": "Add foreign key \"RewardRedemption_householdId_processedBy_fkey\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RewardRedemption_householdId_processedBy_fkey",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RewardRedemption_householdId_processedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_processedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RewardRedemption_householdId_processedBy_fkey\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RewardRedemption_householdId_processedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\"\nADD CONSTRAINT \"RewardRedemption_householdId_processedBy_fkey\"\nFOREIGN KEY (\"householdId\", \"processedBy\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RewardRedemption_householdId_processedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_processedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "f",
+          "[\"householdId\",\"processedBy\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RewardRedemption.RewardRedemption_householdId_requestedBy_fkey",
+    "label": "Add foreign key \"RewardRedemption_householdId_requestedBy_fkey\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RewardRedemption_householdId_requestedBy_fkey",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RewardRedemption_householdId_requestedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_requestedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RewardRedemption_householdId_requestedBy_fkey\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RewardRedemption_householdId_requestedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\"\nADD CONSTRAINT \"RewardRedemption_householdId_requestedBy_fkey\"\nFOREIGN KEY (\"householdId\", \"requestedBy\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RewardRedemption_householdId_requestedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_requestedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "f",
+          "[\"householdId\",\"requestedBy\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RewardRedemption.RewardRedemption_householdId_rewardId_fkey",
+    "label": "Add foreign key \"RewardRedemption_householdId_rewardId_fkey\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RewardRedemption_householdId_rewardId_fkey",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RewardRedemption_householdId_rewardId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_rewardId_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RewardRedemption_householdId_rewardId_fkey\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RewardRedemption_householdId_rewardId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\"\nADD CONSTRAINT \"RewardRedemption_householdId_rewardId_fkey\"\nFOREIGN KEY (\"householdId\", \"rewardId\")\nREFERENCES \"public\".\"Reward\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RewardRedemption_householdId_rewardId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RewardRedemption_householdId_rewardId_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "f",
+          "[\"householdId\",\"rewardId\"]",
+          "\"public\".\"Reward\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RewardRedemption.RewardRedemption_processedBy_fkey",
+    "label": "Add foreign key \"RewardRedemption_processedBy_fkey\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RewardRedemption_processedBy_fkey",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RewardRedemption_processedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_processedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RewardRedemption_processedBy_fkey\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RewardRedemption_processedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\"\nADD CONSTRAINT \"RewardRedemption_processedBy_fkey\"\nFOREIGN KEY (\"processedBy\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RewardRedemption_processedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RewardRedemption_processedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "f",
+          "[\"processedBy\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RewardRedemption.RewardRedemption_requestedBy_fkey",
+    "label": "Add foreign key \"RewardRedemption_requestedBy_fkey\" on \"RewardRedemption\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RewardRedemption_requestedBy_fkey",
+        "table": "RewardRedemption"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RewardRedemption_requestedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RewardRedemption_requestedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RewardRedemption_requestedBy_fkey\" on \"RewardRedemption\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RewardRedemption_requestedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RewardRedemption\"\nADD CONSTRAINT \"RewardRedemption_requestedBy_fkey\"\nFOREIGN KEY (\"requestedBy\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RewardRedemption_requestedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RewardRedemption_requestedBy_fkey",
+          "public",
+          "\"public\".\"RewardRedemption\"",
+          "f",
+          "[\"requestedBy\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PointsTransaction.PointsTransaction_householdId_rewardRedemptionId_fkey",
+    "label": "Add foreign key \"PointsTransaction_householdId_rewardRedemptionId_fkey\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PointsTransaction_householdId_rewardRedemptionId_fkey",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PointsTransaction_householdId_rewardRedemptionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_rewardRedemptionId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PointsTransaction_householdId_rewardRedemptionId_fkey\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PointsTransaction_householdId_rewardRedemptionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\"\nADD CONSTRAINT \"PointsTransaction_householdId_rewardRedemptionId_fkey\"\nFOREIGN KEY (\"householdId\", \"rewardRedemptionId\")\nREFERENCES \"public\".\"RewardRedemption\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PointsTransaction_householdId_rewardRedemptionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_rewardRedemptionId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "f",
+          "[\"householdId\",\"rewardRedemptionId\"]",
+          "\"public\".\"RewardRedemption\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

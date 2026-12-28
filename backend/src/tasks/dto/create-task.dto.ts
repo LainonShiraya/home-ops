@@ -1,36 +1,45 @@
 import {
   IsDateString,
   IsIn,
+  IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
-} from "class-validator";
+  Min,
+} from 'class-validator';
 
 export class CreateTaskDto {
   @IsString()
   @IsNotEmpty()
-  householdId: string;
+  householdId!: string;
 
   @IsString()
   @IsNotEmpty()
-  title: string;
+  title!: string;
 
   @IsString()
   @IsNotEmpty()
-  category: string;
+  category!: string;
 
-  @IsIn(["LOW", "MEDIUM", "HIGH"])
-  priority: "LOW" | "MEDIUM" | "HIGH";
+  @IsIn(['LOW', 'MEDIUM', 'HIGH'])
+  priority!: 'LOW' | 'MEDIUM' | 'HIGH';
 
-  @IsIn(["NONE", "DAILY", "WEEKLY", "MONTHLY"])
-  repetition: "NONE" | "DAILY" | "WEEKLY" | "MONTHLY";
+  @IsIn(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'])
+  repetition!: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
   @IsDateString()
-  dueDate: string;
+  dueDate!: string;
 
   @IsUUID()
-  assigneeId: string;
+  assigneeId!: string;
 
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  pointsAwarded?: number;
+
+  @IsOptional()
   @IsUUID()
-  createdBy: string;
+  pointsAwardedTo?: string | null;
 }
