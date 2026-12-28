@@ -23,6 +23,15 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
+  it('rejects task operations when no trusted authenticated actor is present', () => {
+    return request(app.getHttpServer()).post('/tasks').expect(401);
+  });
+
+  it('rejects reward operations when no trusted authenticated actor is present', async () => {
+    await request(app.getHttpServer()).post('/rewards').send({}).expect(401);
+    await request(app.getHttpServer()).get('/households/household-1/rewards').expect(401);
+  });
+
   afterEach(async () => {
     await app.close();
   });

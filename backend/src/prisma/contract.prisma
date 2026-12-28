@@ -18,6 +18,11 @@ enum MembershipStatus {
   REMOVED
 }
 
+enum PointsTransactionType {
+  TASK_COMPLETION
+  TASK_REVERSAL
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -49,6 +54,10 @@ model User {
   createdTasks Task[] @relation("TaskCreator")
   assignedTasks Task[] @relation("TaskAssignee")
   points       HouseholdPoints[]
+  completedTasks TaskCompletion[] @relation("TaskCompletionActor")
+  awardedTaskCompletions TaskCompletion[] @relation("TaskCompletionRecipient")
+  reopenedTaskCompletions TaskCompletion[] @relation("TaskCompletionReopener")
+  pointTransactions PointsTransaction[]
 }
 
 model Household {
@@ -61,6 +70,7 @@ model Household {
   tasks   Task[]
   rewards Reward[]
   points  HouseholdPoints[]
+  transactions PointsTransaction[]
 }
 
 model HouseholdMember {
@@ -80,6 +90,11 @@ model HouseholdMember {
   assignedTasks  Task[] @relation("TaskAssigneeMembership")
   createdRewards Reward[]
   points         HouseholdPoints[]
+  awardedTasks   Task[] @relation("TaskPointsRecipient")
+  completionsBy  TaskCompletion[] @relation("TaskCompletionActorMembership")
+  completionsFor TaskCompletion[] @relation("TaskCompletionRecipientMembership")
+  reopeningsBy   TaskCompletion[] @relation("TaskCompletionReopenerMembership")
+  transactions   PointsTransaction[]
 
   @@unique([householdId, userId])
   @@index([householdId], unique: true,
@@ -116,6 +131,77 @@ model Task {
     fields: [householdId, assigneeId],
     references: [householdId, userId],
     onDelete: Restrict)
+
+  pointsRecipientMembership HouseholdMember? @relation("TaskPointsRecipient",
+    fields: [householdId, pointsAwardedTo],
+    references: [householdId, userId],
+    onDelete: Restrict)
+
+  completions TaskCompletion[]
+
+  @@unique([householdId, id])
+  @@check(expression: sql`"pointsAwarded" >= 0`, name: "Task_pointsAwarded_nonnegative")
+}
+
+model TaskCompletion {
+  id                   String @id
+  householdId          String
+  taskId               String
+  completedBy          String
+  awardedTo            String
+  pointsAwarded        Int
+  idempotencyKey       String
+  completedAt          TimestamptzString @default(now())
+  reopenedBy           String?
+  reopenedAt           TimestamptzString?
+  reopenIdempotencyKey String?
+
+  task Task @relation(fields: [householdId, taskId], references: [householdId, id], onDelete: Restrict)
+  actor User @relation("TaskCompletionActor", fields: [completedBy], references: [id], onDelete: Restrict)
+  recipient User @relation("TaskCompletionRecipient", fields: [awardedTo], references: [id], onDelete: Restrict)
+  reopener User? @relation("TaskCompletionReopener", fields: [reopenedBy], references: [id], onDelete: Restrict)
+  actorMembership HouseholdMember @relation("TaskCompletionActorMembership",
+    fields: [householdId, completedBy], references: [householdId, userId], onDelete: Restrict)
+  recipientMembership HouseholdMember @relation("TaskCompletionRecipientMembership",
+    fields: [householdId, awardedTo], references: [householdId, userId], onDelete: Restrict)
+  reopenerMembership HouseholdMember? @relation("TaskCompletionReopenerMembership",
+    fields: [householdId, reopenedBy], references: [householdId, userId], onDelete: Restrict)
+  transactions PointsTransaction[]
+
+  @@unique([householdId, id])
+  @@unique([householdId, idempotencyKey])
+  @@unique([householdId, reopenIdempotencyKey])
+  @@index([taskId], unique: true, where: sql`"reopenedAt" IS NULL`, name: "TaskCompletion_one_open_completion")
+  @@index([householdId, completedAt])
+  @@check(expression: sql`"pointsAwarded" >= 0`, name: "TaskCompletion_pointsAwarded_nonnegative")
+  @@check(expression: sql`("reopenedAt" IS NULL AND "reopenedBy" IS NULL AND "reopenIdempotencyKey" IS NULL) OR ("reopenedAt" IS NOT NULL AND "reopenedBy" IS NOT NULL AND "reopenIdempotencyKey" IS NOT NULL)`, name: "TaskCompletion_reopen_fields_consistent")
+}
+
+model PointsTransaction {
+  id                    String @id
+  householdId           String
+  userId                String
+  taskCompletionId      String
+  amount                Int
+  type                  PointsTransactionType
+  idempotencyKey        String
+  reversesTransactionId String?
+  createdAt             TimestamptzString @default(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  member HouseholdMember @relation(fields: [householdId, userId], references: [householdId, userId], onDelete: Restrict)
+  completion TaskCompletion @relation(fields: [householdId, taskCompletionId], references: [householdId, id], onDelete: Restrict)
+  reverses PointsTransaction? @relation("PointsTransactionReversal", fields: [householdId, reversesTransactionId], references: [householdId, id], onDelete: Restrict)
+  reversal PointsTransaction? @relation("PointsTransactionReversal")
+
+  @@unique([householdId, id])
+  @@unique([householdId, idempotencyKey])
+  @@unique([taskCompletionId, type])
+  @@unique([householdId, reversesTransactionId])
+  @@index([householdId, userId, createdAt])
+  @@index([taskCompletionId])
+  @@check(expression: sql`("type" = 'TASK_COMPLETION' AND "amount" > 0) OR ("type" = 'TASK_REVERSAL' AND "amount" < 0)`, name: "PointsTransaction_amount_matches_type")
 }
 
 model Reward {
@@ -130,6 +216,7 @@ model Reward {
   creator   HouseholdMember @relation(fields: [householdId, createdBy],
     references: [householdId, userId],
     onDelete: Restrict)
+
 }
 
 model HouseholdPoints {
@@ -145,4 +232,5 @@ model HouseholdPoints {
     onDelete: Restrict)
 
   @@unique([householdId, userId])
+  @@check(expression: sql`"points" >= 0`, name: "HouseholdPoints_points_nonnegative")
 }

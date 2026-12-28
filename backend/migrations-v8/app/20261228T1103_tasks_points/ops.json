@@ -1,0 +1,1991 @@
+[
+  {
+    "id": "table.PointsTransaction",
+    "label": "Create table \"PointsTransaction\"",
+    "summary": "Creates table \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PointsTransaction\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PointsTransaction\"",
+        "sql": "CREATE TABLE \"public\".\"PointsTransaction\" (\n  \"amount\" int4 NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"householdId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"reversesTransactionId\" text,\n  \"taskCompletionId\" text NOT NULL,\n  \"type\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"PointsTransaction_amount_matches_type_04f0e407\" CHECK ((\"type\" = 'TASK_COMPLETION' AND \"amount\" > 0) OR (\"type\" = 'TASK_REVERSAL' AND \"amount\" < 0)),\n  CONSTRAINT \"PointsTransaction_type_check_e62364ec\" CHECK (\"type\" IN ('TASK_COMPLETION', 'TASK_REVERSAL'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PointsTransaction\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PointsTransaction\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.TaskCompletion",
+    "label": "Create table \"TaskCompletion\"",
+    "summary": "Creates table \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"TaskCompletion\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"TaskCompletion\"",
+        "sql": "CREATE TABLE \"public\".\"TaskCompletion\" (\n  \"awardedTo\" text NOT NULL,\n  \"completedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"completedBy\" text NOT NULL,\n  \"householdId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"pointsAwarded\" int4 NOT NULL,\n  \"reopenIdempotencyKey\" text,\n  \"reopenedAt\" timestamptz,\n  \"reopenedBy\" text,\n  \"taskId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"TaskCompletion_pointsAwarded_nonnegative_654c1e67\" CHECK (\"pointsAwarded\" >= 0),\n  CONSTRAINT \"TaskCompletion_reopen_fields_consistent_981c23a5\" CHECK ((\"reopenedAt\" IS NULL AND \"reopenedBy\" IS NULL AND \"reopenIdempotencyKey\" IS NULL) OR (\"reopenedAt\" IS NOT NULL AND \"reopenedBy\" IS NOT NULL AND \"reopenIdempotencyKey\" IS NOT NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"TaskCompletion\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"TaskCompletion\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.PointsTransaction.PointsTransaction_householdId_id_key",
+    "label": "Add unique constraint on \"PointsTransaction\" (householdId, id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PointsTransaction_householdId_id_key",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_householdId_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_id_key",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_householdId_id_key\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PointsTransaction_householdId_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_householdId_id_key\" UNIQUE (\"householdId\", \"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PointsTransaction_householdId_id_key\" exists on (householdId, id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_id_key",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "u",
+          "[\"householdId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PointsTransaction.PointsTransaction_householdId_idempotencyKey_key",
+    "label": "Add unique constraint on \"PointsTransaction\" (householdId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PointsTransaction_householdId_idempotencyKey_key",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_householdId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_idempotencyKey_key",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_householdId_idempotencyKey_key\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PointsTransaction_householdId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_householdId_idempotencyKey_key\" UNIQUE (\"householdId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PointsTransaction_householdId_idempotencyKey_key\" exists on (householdId, idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_idempotencyKey_key",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "u",
+          "[\"householdId\",\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PointsTransaction.PointsTransaction_householdId_reversesTransactionId_key",
+    "label": "Add unique constraint on \"PointsTransaction\" (householdId, reversesTransactionId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PointsTransaction_householdId_reversesTransactionId_key",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_householdId_reversesTransactionId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_reversesTransactionId_key",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_householdId_reversesTransactionId_key\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PointsTransaction_householdId_reversesTransactionId_key\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_householdId_reversesTransactionId_key\" UNIQUE (\"householdId\", \"reversesTransactionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PointsTransaction_householdId_reversesTransactionId_key\" exists on (householdId, reversesTransactionId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_reversesTransactionId_key",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "u",
+          "[\"householdId\",\"reversesTransactionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PointsTransaction.PointsTransaction_taskCompletionId_type_key",
+    "label": "Add unique constraint on \"PointsTransaction\" (taskCompletionId, type)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PointsTransaction_taskCompletionId_type_key",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PointsTransaction_taskCompletionId_type_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_taskCompletionId_type_key",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PointsTransaction_taskCompletionId_type_key\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PointsTransaction_taskCompletionId_type_key\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\" ADD CONSTRAINT \"PointsTransaction_taskCompletionId_type_key\" UNIQUE (\"taskCompletionId\", \"type\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PointsTransaction_taskCompletionId_type_key\" exists on (taskCompletionId, type)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PointsTransaction_taskCompletionId_type_key",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "u",
+          "[\"taskCompletionId\",\"type\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Task.Task_pointsAwarded_nonnegative_654c1e67",
+    "label": "Add check constraint \"Task_pointsAwarded_nonnegative_654c1e67\" on \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Task_pointsAwarded_nonnegative_654c1e67",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Task_pointsAwarded_nonnegative_654c1e67\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Task_pointsAwarded_nonnegative_654c1e67",
+          "public",
+          "\"public\".\"Task\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Task_pointsAwarded_nonnegative_654c1e67\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Task_pointsAwarded_nonnegative_654c1e67\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD CONSTRAINT \"Task_pointsAwarded_nonnegative_654c1e67\" CHECK (\"pointsAwarded\" >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Task_pointsAwarded_nonnegative_654c1e67\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Task_pointsAwarded_nonnegative_654c1e67",
+          "public",
+          "\"public\".\"Task\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Task.Task_householdId_id_key",
+    "label": "Add unique constraint on \"Task\" (householdId, id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Task_householdId_id_key",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Task_householdId_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Task_householdId_id_key",
+          "public",
+          "\"public\".\"Task\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Task_householdId_id_key\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Task_householdId_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD CONSTRAINT \"Task_householdId_id_key\" UNIQUE (\"householdId\", \"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Task_householdId_id_key\" exists on (householdId, id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Task_householdId_id_key",
+          "public",
+          "\"public\".\"Task\"",
+          "u",
+          "[\"householdId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.TaskCompletion.TaskCompletion_householdId_id_key",
+    "label": "Add unique constraint on \"TaskCompletion\" (householdId, id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "TaskCompletion_householdId_id_key",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"TaskCompletion_householdId_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_id_key",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"TaskCompletion_householdId_id_key\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"TaskCompletion_householdId_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\" ADD CONSTRAINT \"TaskCompletion_householdId_id_key\" UNIQUE (\"householdId\", \"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"TaskCompletion_householdId_id_key\" exists on (householdId, id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_id_key",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "u",
+          "[\"householdId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.TaskCompletion.TaskCompletion_householdId_idempotencyKey_key",
+    "label": "Add unique constraint on \"TaskCompletion\" (householdId, idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "TaskCompletion_householdId_idempotencyKey_key",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"TaskCompletion_householdId_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_idempotencyKey_key",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"TaskCompletion_householdId_idempotencyKey_key\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"TaskCompletion_householdId_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\" ADD CONSTRAINT \"TaskCompletion_householdId_idempotencyKey_key\" UNIQUE (\"householdId\", \"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"TaskCompletion_householdId_idempotencyKey_key\" exists on (householdId, idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_idempotencyKey_key",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "u",
+          "[\"householdId\",\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.TaskCompletion.TaskCompletion_householdId_reopenIdempotencyKey_key",
+    "label": "Add unique constraint on \"TaskCompletion\" (householdId, reopenIdempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "TaskCompletion_householdId_reopenIdempotencyKey_key",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"TaskCompletion_householdId_reopenIdempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_reopenIdempotencyKey_key",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"TaskCompletion_householdId_reopenIdempotencyKey_key\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"TaskCompletion_householdId_reopenIdempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\" ADD CONSTRAINT \"TaskCompletion_householdId_reopenIdempotencyKey_key\" UNIQUE (\"householdId\", \"reopenIdempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"TaskCompletion_householdId_reopenIdempotencyKey_key\" exists on (householdId, reopenIdempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_reopenIdempotencyKey_key",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "u",
+          "[\"householdId\",\"reopenIdempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_householdId_idx_fb33d798",
+    "label": "Create index \"PointsTransaction_householdId_idx_fb33d798\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_householdId_idx_fb33d798",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_householdId_idx_fb33d798\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_idx_fb33d798\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_householdId_idx_fb33d798\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_householdId_idx_fb33d798\"",
+        "sql": "CREATE INDEX \"PointsTransaction_householdId_idx_fb33d798\" ON \"public\".\"PointsTransaction\" (\"householdId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_householdId_idx_fb33d798\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_idx_fb33d798\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"householdId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_householdId_taskCompletionId_idx_59260f82",
+    "label": "Create index \"PointsTransaction_householdId_taskCompletionId_idx_59260f82\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_householdId_taskCompletionId_idx_59260f82",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_householdId_taskCompletionId_idx_59260f82\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_taskCompletionId_idx_59260f82\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_householdId_taskCompletionId_idx_59260f82\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_householdId_taskCompletionId_idx_59260f82\"",
+        "sql": "CREATE INDEX \"PointsTransaction_householdId_taskCompletionId_idx_59260f82\" ON \"public\".\"PointsTransaction\" (\"householdId\", \"taskCompletionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_householdId_taskCompletionId_idx_59260f82\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_taskCompletionId_idx_59260f82\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"householdId\",\"taskCompletionId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6",
+    "label": "Create index \"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\"",
+        "sql": "CREATE INDEX \"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\" ON \"public\".\"PointsTransaction\" (\"householdId\", \"userId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_userId_createdAt_idx_c58a2fd6\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"householdId\",\"userId\",\"createdAt\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_householdId_userId_idx_b576ce14",
+    "label": "Create index \"PointsTransaction_householdId_userId_idx_b576ce14\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_householdId_userId_idx_b576ce14",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_householdId_userId_idx_b576ce14\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_userId_idx_b576ce14\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_householdId_userId_idx_b576ce14\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_householdId_userId_idx_b576ce14\"",
+        "sql": "CREATE INDEX \"PointsTransaction_householdId_userId_idx_b576ce14\" ON \"public\".\"PointsTransaction\" (\"householdId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_householdId_userId_idx_b576ce14\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_householdId_userId_idx_b576ce14\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"householdId\",\"userId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_taskCompletionId_idx_eaebae9b",
+    "label": "Create index \"PointsTransaction_taskCompletionId_idx_eaebae9b\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_taskCompletionId_idx_eaebae9b",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_taskCompletionId_idx_eaebae9b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_taskCompletionId_idx_eaebae9b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_taskCompletionId_idx_eaebae9b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_taskCompletionId_idx_eaebae9b\"",
+        "sql": "CREATE INDEX \"PointsTransaction_taskCompletionId_idx_eaebae9b\" ON \"public\".\"PointsTransaction\" (\"taskCompletionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_taskCompletionId_idx_eaebae9b\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_taskCompletionId_idx_eaebae9b\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"taskCompletionId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PointsTransaction.PointsTransaction_userId_idx_a489d58a",
+    "label": "Create index \"PointsTransaction_userId_idx_a489d58a\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PointsTransaction_userId_idx_a489d58a",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PointsTransaction_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PointsTransaction_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PointsTransaction_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"PointsTransaction_userId_idx_a489d58a\" ON \"public\".\"PointsTransaction\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PointsTransaction_userId_idx_a489d58a\" exists on \"PointsTransaction\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PointsTransaction_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"PointsTransaction\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Task.Task_householdId_pointsAwardedTo_idx_ceab2bae",
+    "label": "Create index \"Task_householdId_pointsAwardedTo_idx_ceab2bae\" on \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Task_householdId_pointsAwardedTo_idx_ceab2bae",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Task_householdId_pointsAwardedTo_idx_ceab2bae\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Task_householdId_pointsAwardedTo_idx_ceab2bae\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Task_householdId_pointsAwardedTo_idx_ceab2bae\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Task_householdId_pointsAwardedTo_idx_ceab2bae\"",
+        "sql": "CREATE INDEX \"Task_householdId_pointsAwardedTo_idx_ceab2bae\" ON \"public\".\"Task\" (\"householdId\", \"pointsAwardedTo\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Task_householdId_pointsAwardedTo_idx_ceab2bae\" exists on \"Task\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Task_householdId_pointsAwardedTo_idx_ceab2bae\"",
+          "i",
+          "I",
+          "\"public\".\"Task\"",
+          "btree",
+          "[\"householdId\",\"pointsAwardedTo\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_awardedTo_idx_94b684e9",
+    "label": "Create index \"TaskCompletion_awardedTo_idx_94b684e9\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_awardedTo_idx_94b684e9",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_awardedTo_idx_94b684e9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_awardedTo_idx_94b684e9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_awardedTo_idx_94b684e9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_awardedTo_idx_94b684e9\"",
+        "sql": "CREATE INDEX \"TaskCompletion_awardedTo_idx_94b684e9\" ON \"public\".\"TaskCompletion\" (\"awardedTo\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_awardedTo_idx_94b684e9\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_awardedTo_idx_94b684e9\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"awardedTo\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_completedBy_idx_62c5b60e",
+    "label": "Create index \"TaskCompletion_completedBy_idx_62c5b60e\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_completedBy_idx_62c5b60e",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_completedBy_idx_62c5b60e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_completedBy_idx_62c5b60e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_completedBy_idx_62c5b60e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_completedBy_idx_62c5b60e\"",
+        "sql": "CREATE INDEX \"TaskCompletion_completedBy_idx_62c5b60e\" ON \"public\".\"TaskCompletion\" (\"completedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_completedBy_idx_62c5b60e\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_completedBy_idx_62c5b60e\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"completedBy\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_householdId_awardedTo_idx_e3ca0ce4",
+    "label": "Create index \"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_householdId_awardedTo_idx_e3ca0ce4",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\"",
+        "sql": "CREATE INDEX \"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\" ON \"public\".\"TaskCompletion\" (\"householdId\", \"awardedTo\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_awardedTo_idx_e3ca0ce4\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"householdId\",\"awardedTo\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_householdId_completedAt_idx_0ee67b11",
+    "label": "Create index \"TaskCompletion_householdId_completedAt_idx_0ee67b11\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_householdId_completedAt_idx_0ee67b11",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_householdId_completedAt_idx_0ee67b11\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_completedAt_idx_0ee67b11\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_householdId_completedAt_idx_0ee67b11\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_householdId_completedAt_idx_0ee67b11\"",
+        "sql": "CREATE INDEX \"TaskCompletion_householdId_completedAt_idx_0ee67b11\" ON \"public\".\"TaskCompletion\" (\"householdId\", \"completedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_householdId_completedAt_idx_0ee67b11\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_completedAt_idx_0ee67b11\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"householdId\",\"completedAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_householdId_completedBy_idx_39bec3f7",
+    "label": "Create index \"TaskCompletion_householdId_completedBy_idx_39bec3f7\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_householdId_completedBy_idx_39bec3f7",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_householdId_completedBy_idx_39bec3f7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_completedBy_idx_39bec3f7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_householdId_completedBy_idx_39bec3f7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_householdId_completedBy_idx_39bec3f7\"",
+        "sql": "CREATE INDEX \"TaskCompletion_householdId_completedBy_idx_39bec3f7\" ON \"public\".\"TaskCompletion\" (\"householdId\", \"completedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_householdId_completedBy_idx_39bec3f7\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_completedBy_idx_39bec3f7\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"householdId\",\"completedBy\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_householdId_reopenedBy_idx_5e13085f",
+    "label": "Create index \"TaskCompletion_householdId_reopenedBy_idx_5e13085f\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_householdId_reopenedBy_idx_5e13085f",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_householdId_reopenedBy_idx_5e13085f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_reopenedBy_idx_5e13085f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_householdId_reopenedBy_idx_5e13085f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_householdId_reopenedBy_idx_5e13085f\"",
+        "sql": "CREATE INDEX \"TaskCompletion_householdId_reopenedBy_idx_5e13085f\" ON \"public\".\"TaskCompletion\" (\"householdId\", \"reopenedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_householdId_reopenedBy_idx_5e13085f\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_reopenedBy_idx_5e13085f\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"householdId\",\"reopenedBy\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_householdId_taskId_idx_60311162",
+    "label": "Create index \"TaskCompletion_householdId_taskId_idx_60311162\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_householdId_taskId_idx_60311162",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_householdId_taskId_idx_60311162\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_taskId_idx_60311162\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_householdId_taskId_idx_60311162\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_householdId_taskId_idx_60311162\"",
+        "sql": "CREATE INDEX \"TaskCompletion_householdId_taskId_idx_60311162\" ON \"public\".\"TaskCompletion\" (\"householdId\", \"taskId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_householdId_taskId_idx_60311162\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_householdId_taskId_idx_60311162\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"householdId\",\"taskId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_one_open_completion_bd018934",
+    "label": "Create index \"TaskCompletion_one_open_completion_bd018934\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_one_open_completion_bd018934",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_one_open_completion_bd018934\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_one_open_completion_bd018934\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_one_open_completion_bd018934\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_one_open_completion_bd018934\"",
+        "sql": "CREATE UNIQUE INDEX \"TaskCompletion_one_open_completion_bd018934\" ON \"public\".\"TaskCompletion\" (\"taskId\") WHERE (\"reopenedAt\" IS NULL)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_one_open_completion_bd018934\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_one_open_completion_bd018934\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"taskId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskCompletion.TaskCompletion_reopenedBy_idx_6f6fde54",
+    "label": "Create index \"TaskCompletion_reopenedBy_idx_6f6fde54\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskCompletion_reopenedBy_idx_6f6fde54",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskCompletion_reopenedBy_idx_6f6fde54\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_reopenedBy_idx_6f6fde54\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskCompletion_reopenedBy_idx_6f6fde54\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskCompletion_reopenedBy_idx_6f6fde54\"",
+        "sql": "CREATE INDEX \"TaskCompletion_reopenedBy_idx_6f6fde54\" ON \"public\".\"TaskCompletion\" (\"reopenedBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskCompletion_reopenedBy_idx_6f6fde54\" exists on \"TaskCompletion\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskCompletion_reopenedBy_idx_6f6fde54\"",
+          "i",
+          "I",
+          "\"public\".\"TaskCompletion\"",
+          "btree",
+          "[\"reopenedBy\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PointsTransaction.PointsTransaction_householdId_fkey",
+    "label": "Add foreign key \"PointsTransaction_householdId_fkey\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PointsTransaction_householdId_fkey",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PointsTransaction_householdId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PointsTransaction_householdId_fkey\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PointsTransaction_householdId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\"\nADD CONSTRAINT \"PointsTransaction_householdId_fkey\"\nFOREIGN KEY (\"householdId\")\nREFERENCES \"public\".\"Household\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PointsTransaction_householdId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "f",
+          "[\"householdId\"]",
+          "\"public\".\"Household\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PointsTransaction.PointsTransaction_householdId_taskCompletionId_fkey",
+    "label": "Add foreign key \"PointsTransaction_householdId_taskCompletionId_fkey\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PointsTransaction_householdId_taskCompletionId_fkey",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PointsTransaction_householdId_taskCompletionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_taskCompletionId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PointsTransaction_householdId_taskCompletionId_fkey\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PointsTransaction_householdId_taskCompletionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\"\nADD CONSTRAINT \"PointsTransaction_householdId_taskCompletionId_fkey\"\nFOREIGN KEY (\"householdId\", \"taskCompletionId\")\nREFERENCES \"public\".\"TaskCompletion\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PointsTransaction_householdId_taskCompletionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_taskCompletionId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "f",
+          "[\"householdId\",\"taskCompletionId\"]",
+          "\"public\".\"TaskCompletion\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PointsTransaction.PointsTransaction_householdId_userId_fkey",
+    "label": "Add foreign key \"PointsTransaction_householdId_userId_fkey\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PointsTransaction_householdId_userId_fkey",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PointsTransaction_householdId_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_userId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PointsTransaction_householdId_userId_fkey\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PointsTransaction_householdId_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\"\nADD CONSTRAINT \"PointsTransaction_householdId_userId_fkey\"\nFOREIGN KEY (\"householdId\", \"userId\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PointsTransaction_householdId_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_userId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "f",
+          "[\"householdId\",\"userId\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PointsTransaction.PointsTransaction_userId_fkey",
+    "label": "Add foreign key \"PointsTransaction_userId_fkey\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PointsTransaction_userId_fkey",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PointsTransaction_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_userId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PointsTransaction_userId_fkey\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PointsTransaction_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\"\nADD CONSTRAINT \"PointsTransaction_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PointsTransaction_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PointsTransaction_userId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PointsTransaction.PointsTransaction_householdId_reversesTransactionId_fkey",
+    "label": "Add foreign key \"PointsTransaction_householdId_reversesTransactionId_fkey\" on \"PointsTransaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PointsTransaction_householdId_reversesTransactionId_fkey",
+        "table": "PointsTransaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PointsTransaction_householdId_reversesTransactionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_reversesTransactionId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PointsTransaction_householdId_reversesTransactionId_fkey\" on \"PointsTransaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PointsTransaction_householdId_reversesTransactionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PointsTransaction\"\nADD CONSTRAINT \"PointsTransaction_householdId_reversesTransactionId_fkey\"\nFOREIGN KEY (\"householdId\", \"reversesTransactionId\")\nREFERENCES \"public\".\"PointsTransaction\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PointsTransaction_householdId_reversesTransactionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PointsTransaction_householdId_reversesTransactionId_fkey",
+          "public",
+          "\"public\".\"PointsTransaction\"",
+          "f",
+          "[\"householdId\",\"reversesTransactionId\"]",
+          "\"public\".\"PointsTransaction\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Task.Task_householdId_pointsAwardedTo_fkey",
+    "label": "Add foreign key \"Task_householdId_pointsAwardedTo_fkey\" on \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Task_householdId_pointsAwardedTo_fkey",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Task_householdId_pointsAwardedTo_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Task_householdId_pointsAwardedTo_fkey",
+          "public",
+          "\"public\".\"Task\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Task_householdId_pointsAwardedTo_fkey\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Task_householdId_pointsAwardedTo_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Task\"\nADD CONSTRAINT \"Task_householdId_pointsAwardedTo_fkey\"\nFOREIGN KEY (\"householdId\", \"pointsAwardedTo\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Task_householdId_pointsAwardedTo_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Task_householdId_pointsAwardedTo_fkey",
+          "public",
+          "\"public\".\"Task\"",
+          "f",
+          "[\"householdId\",\"pointsAwardedTo\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_awardedTo_fkey",
+    "label": "Add foreign key \"TaskCompletion_awardedTo_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_awardedTo_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_awardedTo_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_awardedTo_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_awardedTo_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_awardedTo_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_awardedTo_fkey\"\nFOREIGN KEY (\"awardedTo\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_awardedTo_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_awardedTo_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"awardedTo\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_completedBy_fkey",
+    "label": "Add foreign key \"TaskCompletion_completedBy_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_completedBy_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_completedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_completedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_completedBy_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_completedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_completedBy_fkey\"\nFOREIGN KEY (\"completedBy\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_completedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_completedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"completedBy\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_householdId_awardedTo_fkey",
+    "label": "Add foreign key \"TaskCompletion_householdId_awardedTo_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_householdId_awardedTo_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_householdId_awardedTo_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_awardedTo_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_householdId_awardedTo_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_householdId_awardedTo_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_householdId_awardedTo_fkey\"\nFOREIGN KEY (\"householdId\", \"awardedTo\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_householdId_awardedTo_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_awardedTo_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"householdId\",\"awardedTo\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_householdId_completedBy_fkey",
+    "label": "Add foreign key \"TaskCompletion_householdId_completedBy_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_householdId_completedBy_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_householdId_completedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_completedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_householdId_completedBy_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_householdId_completedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_householdId_completedBy_fkey\"\nFOREIGN KEY (\"householdId\", \"completedBy\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_householdId_completedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_completedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"householdId\",\"completedBy\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_householdId_reopenedBy_fkey",
+    "label": "Add foreign key \"TaskCompletion_householdId_reopenedBy_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_householdId_reopenedBy_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_householdId_reopenedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_reopenedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_householdId_reopenedBy_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_householdId_reopenedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_householdId_reopenedBy_fkey\"\nFOREIGN KEY (\"householdId\", \"reopenedBy\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_householdId_reopenedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_reopenedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"householdId\",\"reopenedBy\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_householdId_taskId_fkey",
+    "label": "Add foreign key \"TaskCompletion_householdId_taskId_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_householdId_taskId_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_householdId_taskId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_taskId_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_householdId_taskId_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_householdId_taskId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_householdId_taskId_fkey\"\nFOREIGN KEY (\"householdId\", \"taskId\")\nREFERENCES \"public\".\"Task\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_householdId_taskId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_householdId_taskId_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"householdId\",\"taskId\"]",
+          "\"public\".\"Task\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskCompletion.TaskCompletion_reopenedBy_fkey",
+    "label": "Add foreign key \"TaskCompletion_reopenedBy_fkey\" on \"TaskCompletion\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskCompletion_reopenedBy_fkey",
+        "table": "TaskCompletion"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskCompletion_reopenedBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskCompletion_reopenedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskCompletion_reopenedBy_fkey\" on \"TaskCompletion\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskCompletion_reopenedBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskCompletion\"\nADD CONSTRAINT \"TaskCompletion_reopenedBy_fkey\"\nFOREIGN KEY (\"reopenedBy\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskCompletion_reopenedBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskCompletion_reopenedBy_fkey",
+          "public",
+          "\"public\".\"TaskCompletion\"",
+          "f",
+          "[\"reopenedBy\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

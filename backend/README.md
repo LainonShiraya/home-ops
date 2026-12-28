@@ -97,3 +97,23 @@ Migration workflow tests start a uniquely named local PostgreSQL 16 container, c
 ```powershell
 npm run test:migrations
 ```
+
+## Task completion and points
+
+The task and points API is household scoped. Task creation uses the authenticated actor as `createdBy`; clients cannot submit a creator identity. Configure an award with the optional `pointsAwarded` field (zero by default). Unless `pointsAwardedTo` is set, the assigned member receives the points. Every task request requires a trusted actor attached as `request.user.id` by an authentication guard or middleware. Authentication is not implemented yet, so the task and points routes return `401` until a real authentication integration supplies that context. They never accept an actor ID from a body, query, or header.
+
+Available routes:
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/tasks?householdId=<id>` | List household tasks for an active member |
+| `POST` | `/tasks` | Create a task; `householdId`, task fields, `assigneeId`, optional `pointsAwarded` and optional `pointsAwardedTo` |
+| `PATCH` | `/tasks/:id` | Edit a non-completed task as its creator or a household admin |
+| `DELETE` | `/tasks/:id` | Delete a non-completed task as its creator or a household admin |
+| `POST` | `/tasks/:id/complete` | Complete an assigned task and award points |
+| `POST` | `/tasks/:id/reopen` | Reopen a tracked completion and reverse its award |
+| `GET` | `/households/:householdId/points/me` | Read the trusted actor's current balance |
+
+Completion and reopening require an `Idempotency-Key` header containing a UUID. A retry with the same key returns the stored completion. Each new completion after a reopen is a separate historical event. The points ledger and cached balance update in one PostgreSQL transaction; concurrent completion/reopen requests serialize on the task row. A reopen is rejected with `409` if the recipient has spent the awarded points, and the balance cannot become negative. A completed legacy task with no `TaskCompletion` cannot be reopened because the migration intentionally does not invent historical point transactions. New task completion/reversal events are in `PointsTransaction`; existing balances remain unchanged and have no fabricated ledger entries.
+
+The Phase 1B.2 migrations do not rewrite existing data. The migration will stop safely if a legacy `Task.pointsAwardedTo` points outside its household or if an existing `HouseholdPoints.points` value is negative; resolve those records explicitly before retrying.
