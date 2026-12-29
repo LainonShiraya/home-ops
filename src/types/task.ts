@@ -22,11 +22,21 @@ export type Task = {
   status: TaskStatus;
   priority: TaskPriority;
   assigneeId: string;
+  assigneeIds?: string[];
+  assignees?: TaskAssignee[];
   dueDate: string;
   repetition: TaskRepetition;
   pointsAwarded: number;
   pointsAwardedTo?: string;
   createdBy: string;
+  completion?: TaskCompletionSummary | null;
+};
+
+export type TaskAssignee = { id: string; name: string; active: boolean };
+export type TaskCompletionSummary = {
+  completedBy: string;
+  completedByName?: string;
+  awards: Array<{ userId: string; name?: string; pointsAwarded: number; position: number }>;
 };
 
 export type TaskInput = {
@@ -35,6 +45,6 @@ export type TaskInput = {
   priority: TaskPriority
   dueDate: string
   repetition: TaskRepetition
-  assigneeId: string
+  assigneeIds: string[]
 }
 

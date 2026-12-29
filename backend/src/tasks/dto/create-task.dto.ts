@@ -5,6 +5,9 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsArray,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsUUID,
   Min,
 } from 'class-validator';
@@ -31,8 +34,16 @@ export class CreateTaskDto {
   @IsDateString()
   dueDate!: string;
 
+  @IsOptional()
   @IsUUID()
-  assigneeId!: string;
+  assigneeId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  assigneeIds?: string[];
 
   @IsOptional()
   @IsInt()

@@ -26,7 +26,8 @@ function DashboardPage() {
     (task) => task.householdId === activeHousehold?.id,
   );
 
-  const myTasks = householdTasks.filter((task) => task.assigneeId === currentUserId);
+  const isMine = (task: Task) => (task.assigneeIds?.length ? task.assigneeIds : [task.assigneeId]).includes(currentUserId ?? "");
+  const myTasks = householdTasks.filter(isMine);
 
   const completedTasks = householdTasks.filter(
     (task) => task.status === "completed",
@@ -36,7 +37,7 @@ function DashboardPage() {
     householdTasks.filter((task) => {
       switch (activeFilter) {
         case "mine":
-          return task.assigneeId === currentUserId;
+          return isMine(task);
         case "completed":
           return task.status === "completed";
         default:

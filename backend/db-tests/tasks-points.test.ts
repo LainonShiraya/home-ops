@@ -44,6 +44,10 @@ async function createFixture(initialBalance = 25, pointsAwarded = 10): Promise<F
     ) VALUES ($1, $2, 'Test task', 'CHORES', now(), $3, $3, $4)`,
     [ids.taskId, ids.householdId, ids.userId, pointsAwarded],
   );
+  await client.query(
+    'INSERT INTO "TaskAssignment" ("id", "householdId", "taskId", "userId", "position") VALUES ($1, $2, $3, $4, 0)',
+    [randomUUID(), ids.householdId, ids.taskId, ids.userId],
+  );
   if (initialBalance > 0) {
     await client.query(
       'INSERT INTO "HouseholdPoints" ("id", "householdId", "userId", "points") VALUES ($1, $2, $3, $4)',
@@ -55,7 +59,9 @@ async function createFixture(initialBalance = 25, pointsAwarded = 10): Promise<F
 
 async function removeFixture(fixture: Fixture) {
   await client.query('DELETE FROM "PointsTransaction" WHERE "householdId" = $1', [fixture.householdId]);
+  await client.query('DELETE FROM "TaskCompletionAward" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "TaskCompletion" WHERE "householdId" = $1', [fixture.householdId]);
+  await client.query('DELETE FROM "TaskAssignment" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "Task" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "HouseholdPoints" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "HouseholdMember" WHERE "householdId" = $1', [fixture.householdId]);
@@ -63,10 +69,10 @@ async function removeFixture(fixture: Fixture) {
   await client.query('DELETE FROM "User" WHERE "id" = ANY($1::text[])', [[fixture.userId, fixture.otherUserId]]);
 }
 
-async function balance(fixture: Fixture) {
+async function balance(fixture: Fixture, userId = fixture.userId) {
   const result = await client.query(
     'SELECT "points" FROM "HouseholdPoints" WHERE "householdId" = $1 AND "userId" = $2',
-    [fixture.householdId, fixture.userId],
+    [fixture.householdId, userId],
   );
   return result.rows[0]?.points ?? 0;
 }
@@ -171,6 +177,82 @@ describe('task completion and points ledger on PostgreSQL', () => {
     }
   });
 
+  it('splits a multi-person award and lets any assigned person complete and reopen it', async () => {
+    const fixture = await createFixture(0, 9);
+    try {
+      await tasks.update(fixture.taskId, { assigneeIds: [fixture.userId, fixture.otherUserId] }, fixture.userId);
+      const taskList = await tasks.findAll(fixture.householdId, fixture.userId);
+      expect(taskList.find((task) => task.id === fixture.taskId)?.assigneeIds).toEqual([fixture.userId, fixture.otherUserId]);
+      await tasks.complete(fixture.taskId, fixture.otherUserId, randomUUID());
+      expect(await balance(fixture)).toBe(5);
+      expect(await balance(fixture, fixture.otherUserId)).toBe(4);
+      const shares = await client.query(
+        'SELECT "userId", "pointsAwarded", "position" FROM "TaskCompletionAward" WHERE "householdId" = $1 ORDER BY "position"',
+        [fixture.householdId],
+      );
+      expect(shares.rows).toEqual([
+        { userId: fixture.userId, pointsAwarded: 5, position: 0 },
+        { userId: fixture.otherUserId, pointsAwarded: 4, position: 1 },
+      ]);
+
+      await tasks.reopen(fixture.taskId, fixture.otherUserId, randomUUID());
+      expect(await balance(fixture)).toBe(0);
+      expect(await balance(fixture, fixture.otherUserId)).toBe(0);
+      const reversals = await client.query(
+        'SELECT count(*)::int AS count FROM "PointsTransaction" WHERE "householdId" = $1 AND "type" = \'TASK_REVERSAL\'',
+        [fixture.householdId],
+      );
+      expect(reversals.rows[0].count).toBe(2);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('serializes simultaneous completion attempts by different assigned users', async () => {
+    const fixture = await createFixture(0, 8);
+    try {
+      await client.query(
+        'INSERT INTO "TaskAssignment" ("id", "householdId", "taskId", "userId", "position") VALUES ($1, $2, $3, $4, 1)',
+        [randomUUID(), fixture.householdId, fixture.taskId, fixture.otherUserId],
+      );
+      const results = await Promise.allSettled([
+        tasks.complete(fixture.taskId, fixture.userId, randomUUID()),
+        tasks.complete(fixture.taskId, fixture.otherUserId, randomUUID()),
+      ]);
+      expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+      expect(await balance(fixture) + await balance(fixture, fixture.otherUserId)).toBe(8);
+      const completions = await client.query('SELECT count(*)::int AS count FROM "TaskCompletion" WHERE "taskId" = $1', [fixture.taskId]);
+      expect(completions.rows[0].count).toBe(1);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('rolls back every recipient reversal when any recipient has spent their share', async () => {
+    const fixture = await createFixture(0, 9);
+    try {
+      await client.query(
+        'INSERT INTO "TaskAssignment" ("id", "householdId", "taskId", "userId", "position") VALUES ($1, $2, $3, $4, 1)',
+        [randomUUID(), fixture.householdId, fixture.taskId, fixture.otherUserId],
+      );
+      await tasks.complete(fixture.taskId, fixture.userId, randomUUID());
+      await client.query('UPDATE "HouseholdPoints" SET "points" = 1 WHERE "householdId" = $1 AND "userId" = $2', [fixture.householdId, fixture.otherUserId]);
+
+      await expect(tasks.reopen(fixture.taskId, fixture.userId, randomUUID())).rejects.toBeInstanceOf(ConflictException);
+      expect(await balance(fixture)).toBe(5);
+      expect(await balance(fixture, fixture.otherUserId)).toBe(1);
+      const state = await client.query(
+        `SELECT t."status", c."reopenedAt",
+                (SELECT count(*)::int FROM "PointsTransaction" p WHERE p."taskCompletionId" = c."id" AND p."type" = 'TASK_REVERSAL') AS reversals
+         FROM "Task" t JOIN "TaskCompletion" c ON c."taskId" = t."id" WHERE t."id" = $1`,
+        [fixture.taskId],
+      );
+      expect(state.rows[0]).toEqual({ status: 'COMPLETED', reopenedAt: null, reversals: 0 });
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
   it('rejects a second concurrent completion with a different key without awarding twice', async () => {
     const fixture = await createFixture(0, 7);
     try {
@@ -203,6 +285,26 @@ describe('task completion and points ledger on PostgreSQL', () => {
       ]);
       expect(count.rows[0].count).toBe(0);
     } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('prevents assigning a task to an active member of a different household', async () => {
+    const fixture = await createFixture(0, 7);
+    const outsiderId = randomUUID();
+    const outsiderHouseholdId = randomUUID();
+    try {
+      await client.query('INSERT INTO "User" ("id", "email", "updatedAt") VALUES ($1, $2, now())', [outsiderId, `${outsiderId}@example.test`]);
+      await client.query('INSERT INTO "Household" ("id", "name", "updatedAt") VALUES ($1, $2, now())', [outsiderHouseholdId, `Other ${outsiderHouseholdId}`]);
+      await client.query('INSERT INTO "HouseholdMember" ("id", "householdId", "userId", "role", "status") VALUES ($1, $2, $3, \'OWNER\', \'ACTIVE\')', [randomUUID(), outsiderHouseholdId, outsiderId]);
+
+      await expect(tasks.update(fixture.taskId, { assigneeIds: [outsiderId] }, fixture.userId)).rejects.toBeInstanceOf(ForbiddenException);
+      const assignments = await client.query('SELECT "userId" FROM "TaskAssignment" WHERE "taskId" = $1', [fixture.taskId]);
+      expect(assignments.rows).toEqual([{ userId: fixture.userId }]);
+    } finally {
+      await client.query('DELETE FROM "HouseholdMember" WHERE "householdId" = $1', [outsiderHouseholdId]);
+      await client.query('DELETE FROM "Household" WHERE "id" = $1', [outsiderHouseholdId]);
+      await client.query('DELETE FROM "User" WHERE "id" = $1', [outsiderId]);
       await removeFixture(fixture);
     }
   });

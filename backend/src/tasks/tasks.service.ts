@@ -10,6 +10,7 @@ import { PointsLedgerService } from '../points/points-ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
+import { splitTaskPoints } from './task-points.js';
 
 @Injectable()
 export class TasksService {
@@ -21,17 +22,56 @@ export class TasksService {
   async findAll(householdId: string, actorId: string) {
     if (!householdId) throw new BadRequestException('householdId is required.');
     await this.requireActiveMember(householdId, actorId);
-    return this.prisma.db.orm.public.Task.where({ householdId }).all();
+    const orm = this.prisma.db.orm.public;
+    const [tasks, assignments, completions, awards, members] = await Promise.all([
+      orm.Task.where({ householdId }).all(),
+      orm.TaskAssignment.where({ householdId }).all(),
+      orm.TaskCompletion.where({ householdId, reopenedAt: null }).all(),
+      orm.TaskCompletionAward.where({ householdId }).all(),
+      orm.HouseholdMember.where({ householdId })
+        .include('user', (user) => user.select('id', 'name', 'username', 'email'))
+        .all(),
+    ]);
+    const memberById = new Map(members.map((member) => [member.userId, member]));
+    const memberName = (userId: string) => {
+      const user = memberById.get(userId)?.user;
+      return user?.name ?? user?.username ?? user?.email ?? 'Čłonek domu';
+    };
+    const completionByTask = new Map(completions.map((completion) => [completion.taskId, completion]));
+    return tasks.map((task) => {
+      const taskAssignments = assignments
+        .filter((assignment) => assignment.taskId === task.id)
+        .sort((left, right) => left.position - right.position);
+      const completion = completionByTask.get(task.id);
+      return {
+        ...task,
+        assigneeIds: taskAssignments.map((assignment) => assignment.userId),
+        assignees: taskAssignments.map((assignment) => ({
+          id: assignment.userId,
+          name: memberName(assignment.userId),
+          active: memberById.get(assignment.userId)?.status === 'ACTIVE',
+        })),
+        completion: completion ? {
+          completedBy: completion.completedBy,
+          completedByName: memberName(completion.completedBy),
+          awards: awards
+            .filter((award) => award.taskCompletionId === completion.id)
+            .sort((left, right) => left.position - right.position)
+            .map(({ userId, pointsAwarded, position }) => ({ userId, name: memberName(userId), pointsAwarded, position })),
+        } : null,
+      };
+    });
   }
 
   async create(dto: CreateTaskDto, actorId: string) {
+    const assigneeIds = this.resolveAssigneeIds(dto.assigneeIds, dto.assigneeId);
     return this.prisma.db.transaction(async (tx) => {
       await this.requireActiveMember(dto.householdId, actorId, tx.orm);
-      await this.requireActiveMember(dto.householdId, dto.assigneeId, tx.orm);
+      await this.requireActiveAssignments(dto.householdId, assigneeIds, tx.orm);
       const pointsAwardedTo = dto.pointsAwardedTo ?? null;
       if (pointsAwardedTo) await this.requireActiveMember(dto.householdId, pointsAwardedTo, tx.orm);
 
-      return tx.orm.public.Task.create({
+      const task = await tx.orm.public.Task.create({
         id: randomUUID(),
         householdId: dto.householdId,
         title: dto.title,
@@ -39,11 +79,13 @@ export class TasksService {
         priority: dto.priority,
         repetition: dto.repetition,
         dueDate: dto.dueDate,
-        assigneeId: dto.assigneeId,
+        assigneeId: assigneeIds[0],
         createdBy: actorId,
         pointsAwarded: dto.pointsAwarded ?? 0,
         pointsAwardedTo,
       });
+      await this.replaceAssignments(tx.orm, dto.householdId, task.id, assigneeIds);
+      return task;
     });
   }
 
@@ -58,9 +100,21 @@ export class TasksService {
       if (task.status === 'COMPLETED') {
         throw new ConflictException('A completed task cannot be edited. Reopen it first.');
       }
-      if (dto.assigneeId) await this.requireActiveMember(task.householdId, dto.assigneeId, tx.orm);
+
+      const { assigneeId: legacyAssigneeId, assigneeIds: requestedAssigneeIds, ...taskFields } = dto;
+      const assignmentsChanged = requestedAssigneeIds !== undefined || legacyAssigneeId !== undefined;
+      const assigneeIds = assignmentsChanged
+        ? this.resolveAssigneeIds(requestedAssigneeIds, legacyAssigneeId)
+        : undefined;
+      if (assigneeIds) await this.requireActiveAssignments(task.householdId, assigneeIds, tx.orm);
       if (dto.pointsAwardedTo) await this.requireActiveMember(task.householdId, dto.pointsAwardedTo, tx.orm);
-      return tx.orm.public.Task.where({ id }).updateFirst(dto);
+
+      const updated = await tx.orm.public.Task.where({ id }).updateFirst({
+        ...taskFields,
+        ...(assigneeIds ? { assigneeId: assigneeIds[0] } : {}),
+      });
+      if (assigneeIds) await this.replaceAssignments(tx.orm, task.householdId, task.id, assigneeIds);
+      return updated;
     });
   }
 
@@ -80,6 +134,10 @@ export class TasksService {
         taskId: task.id,
       }).first();
       if (history) throw new ConflictException('A task with completion history cannot be deleted.');
+      const assignments = await tx.orm.public.TaskAssignment.where({ householdId: task.householdId, taskId: task.id }).all();
+      for (const assignment of assignments) {
+        await tx.orm.public.TaskAssignment.where({ id: assignment.id }).deleteFirst();
+      }
       return tx.orm.public.Task.where({ id }).deleteFirst();
     });
   }
@@ -102,36 +160,59 @@ export class TasksService {
           }
           return priorRequest;
         }
-        if (task.assigneeId !== actorId) {
-          throw new ForbiddenException('Only the assigned household member can complete this task.');
+        if (task.status === 'COMPLETED') throw new ConflictException('Task is already completed.');
+
+        const assignments = await tx.orm.public.TaskAssignment.where({
+          householdId: task.householdId,
+          taskId: task.id,
+        }).all();
+        const activeMemberships = await tx.orm.public.HouseholdMember
+          .where({ householdId: task.householdId, status: 'ACTIVE' })
+          .forUpdate()
+          .all();
+        const activeMemberIds = new Set(activeMemberships.map((member) => member.userId));
+        const activeAssignments = assignments
+          .filter((assignment) => activeMemberIds.has(assignment.userId))
+          .sort((left, right) => left.position - right.position);
+        if (!activeAssignments.some((assignment) => assignment.userId === actorId)) {
+          throw new ForbiddenException('Only an active assigned household member can complete this task.');
         }
-        if (task.status === 'COMPLETED') {
-          throw new ConflictException('Task is already completed.');
+        if (activeAssignments.length === 0) {
+          throw new ConflictException('This task has no active assigned household members.');
         }
 
-        const awardedTo = task.pointsAwardedTo ?? task.assigneeId;
+        const shares = splitTaskPoints(task.pointsAwarded, activeAssignments.map((assignment) => assignment.userId));
         const completionId = randomUUID();
         const completion = await tx.orm.public.TaskCompletion.create({
           id: completionId,
           householdId: task.householdId,
           taskId: task.id,
           completedBy: actorId,
-          awardedTo,
+          awardedTo: shares[0].userId,
           pointsAwarded: task.pointsAwarded,
           idempotencyKey: requestKey,
         });
 
-        if (task.pointsAwarded > 0) {
+        for (const share of shares) {
+          await tx.orm.public.TaskCompletionAward.create({
+            id: randomUUID(),
+            householdId: task.householdId,
+            taskCompletionId: completionId,
+            userId: share.userId,
+            pointsAwarded: share.pointsAwarded,
+            position: share.position,
+          });
+          if (share.pointsAwarded === 0) continue;
           await this.pointsLedger.record(tx, {
             id: randomUUID(),
             householdId: task.householdId,
-            userId: awardedTo,
+            userId: share.userId,
             taskCompletionId: completionId,
-            amount: task.pointsAwarded,
+            amount: share.pointsAwarded,
             type: 'TASK_COMPLETION',
-            idempotencyKey: requestKey,
+            idempotencyKey: `${requestKey}:${share.userId}`,
           });
-          await this.pointsLedger.creditBalance(tx, task.householdId, awardedTo, task.pointsAwarded);
+          await this.pointsLedger.creditBalance(tx, task.householdId, share.userId, share.pointsAwarded);
         }
 
         await tx.orm.public.Task.where({ id: task.id }).updateFirst({ status: 'COMPLETED' });
@@ -163,51 +244,57 @@ export class TasksService {
           }
           return priorRequest;
         }
-        if (task.assigneeId !== actorId) {
-          throw new ForbiddenException('Only the assigned household member can reopen this task.');
-        }
         if (task.status !== 'COMPLETED') {
           throw new ConflictException('Only a completed task can be reopened.');
         }
 
+        const assignments = await tx.orm.public.TaskAssignment.where({
+          householdId: task.householdId,
+          taskId: task.id,
+        }).all();
+        if (!assignments.some((assignment) => assignment.userId === actorId)) {
+          throw new ForbiddenException('Only an active assigned household member can reopen this task.');
+        }
         const completion = await tx.orm.public.TaskCompletion.where({
           householdId: task.householdId,
           taskId: task.id,
           reopenedAt: null,
         }).first();
-        if (!completion) {
-          throw new ConflictException('This task has no tracked completion to reverse.');
-        }
-        if (completion.completedBy !== actorId) {
-          throw new ForbiddenException('Only the member who completed this task can reopen it.');
-        }
+        if (!completion) throw new ConflictException('This task has no tracked completion to reverse.');
 
-        if (completion.pointsAwarded > 0) {
-          const award = await tx.orm.public.PointsTransaction.where({
+        const savedAwards = await tx.orm.public.TaskCompletionAward.where({
+          householdId: task.householdId,
+          taskCompletionId: completion.id,
+        }).all();
+        const awards = savedAwards.length > 0
+          ? savedAwards.sort((left, right) => left.position - right.position)
+          : [{ userId: completion.awardedTo, pointsAwarded: completion.pointsAwarded, position: 0 }];
+        for (const award of awards) {
+          if (award.pointsAwarded === 0) continue;
+          const transaction = await tx.orm.public.PointsTransaction.where({
             taskCompletionId: completion.id,
+            userId: award.userId,
             type: 'TASK_COMPLETION',
           }).first();
-          if (!award) throw new ConflictException('The completion has no points award to reverse.');
-
+          if (!transaction) throw new ConflictException('A task award is missing its ledger transaction.');
           const debited = await this.pointsLedger.debitBalance(
             tx,
             task.householdId,
-            completion.awardedTo,
-            completion.pointsAwarded,
+            award.userId,
+            award.pointsAwarded,
           );
           if (!debited) {
-            throw new ConflictException('The points have already been spent; the task cannot be reopened.');
+            throw new ConflictException('One or more recipients no longer have enough points to reverse the task award.');
           }
-
           await this.pointsLedger.record(tx, {
             id: randomUUID(),
             householdId: task.householdId,
-            userId: completion.awardedTo,
+            userId: award.userId,
             taskCompletionId: completion.id,
-            amount: -completion.pointsAwarded,
+            amount: -award.pointsAwarded,
             type: 'TASK_REVERSAL',
-            idempotencyKey: requestKey,
-            reversesTransactionId: award.id,
+            idempotencyKey: `${requestKey}:${award.userId}`,
+            reversesTransactionId: transaction.id,
           });
         }
 
@@ -235,6 +322,44 @@ export class TasksService {
       userId: actorId,
     }).first();
     return { householdId, userId: actorId, points: balance?.points ?? 0 };
+  }
+
+  private resolveAssigneeIds(assigneeIds?: string[], legacyAssigneeId?: string): string[] {
+    const ids = assigneeIds ?? (legacyAssigneeId ? [legacyAssigneeId] : []);
+    if (ids.length === 0) throw new BadRequestException('Assign this task to at least one active household member.');
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('Duplicate task assignments are not allowed.');
+    return ids;
+  }
+
+  private async requireActiveAssignments(
+    householdId: string,
+    userIds: string[],
+    orm: typeof this.prisma.db.orm = this.prisma.db.orm,
+  ) {
+    for (const userId of userIds) await this.requireActiveMember(householdId, userId, orm);
+  }
+
+  private async replaceAssignments(
+    orm: typeof this.prisma.db.orm,
+    householdId: string,
+    taskId: string,
+    userIds: string[],
+  ) {
+    const existing = await orm.public.TaskAssignment.where({ householdId, taskId }).all();
+    for (const assignment of existing) {
+      await orm.public.TaskAssignment.where({ id: assignment.id }).deleteFirst();
+    }
+    const assignedAt = new Date().toISOString();
+    for (const [position, userId] of userIds.entries()) {
+      await orm.public.TaskAssignment.create({
+        id: randomUUID(),
+        householdId,
+        taskId,
+        userId,
+        position,
+        assignedAt,
+      });
+    }
   }
 
   private async requireActiveMember(

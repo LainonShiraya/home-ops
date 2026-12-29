@@ -13,14 +13,18 @@ describe('TasksService', () => {
     const taskCollection = {
       where: vi.fn().mockReturnValue({ all: vi.fn().mockResolvedValue([task]) }),
     };
-    const memberCollection = {
+    const emptyCollection = {
+      where: vi.fn().mockReturnValue({ all: vi.fn().mockResolvedValue([]) }),
+    };
+    const memberList = {
       where: vi.fn().mockReturnValue({
+        include: vi.fn().mockReturnValue({ all: vi.fn().mockResolvedValue([{ userId: 'user-1', status: 'ACTIVE', user: { name: 'User', username: null, email: 'user@example.test' } }]) }),
         forUpdate: () => ({ first: vi.fn().mockResolvedValue(activeMember) }),
       }),
     };
     const prismaService = {
       db: {
-        orm: { public: { Task: taskCollection, HouseholdMember: memberCollection } },
+        orm: { public: { Task: taskCollection, TaskAssignment: emptyCollection, TaskCompletion: emptyCollection, TaskCompletionAward: emptyCollection, HouseholdMember: memberList } },
       },
     } as unknown as PrismaService;
     const pointsLedger = {
@@ -40,7 +44,7 @@ describe('TasksService', () => {
 
   it('scopes task listing to the requested household after checking membership', async () => {
     await expect(service.findAll('home-1', 'user-1')).resolves.toEqual([
-      { id: 'task-1', householdId: 'home-1' },
+      { id: 'task-1', householdId: 'home-1', assigneeIds: [], assignees: [], completion: null },
     ]);
   });
 

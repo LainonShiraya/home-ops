@@ -113,11 +113,13 @@ model HouseholdMember {
 
   createdTasks   Task[] @relation("TaskCreatorMembership")
   assignedTasks  Task[] @relation("TaskAssigneeMembership")
+  taskAssignments TaskAssignment[]
   createdRewards Reward[] @relation("RewardCreatorMembership")
   points         HouseholdPoints[]
   awardedTasks   Task[] @relation("TaskPointsRecipient")
   completionsBy  TaskCompletion[] @relation("TaskCompletionActorMembership")
   completionsFor TaskCompletion[] @relation("TaskCompletionRecipientMembership")
+  taskCompletionAwards TaskCompletionAward[]
   reopeningsBy   TaskCompletion[] @relation("TaskCompletionReopenerMembership")
   transactions   PointsTransaction[]
   requestedRedemptions RewardRedemption[] @relation("RedemptionRequesterMembership")
@@ -165,9 +167,27 @@ model Task {
     onDelete: Restrict)
 
   completions TaskCompletion[]
+  assignments TaskAssignment[]
 
   @@unique([householdId, id])
   @@check(expression: sql`"pointsAwarded" >= 0`, name: "Task_pointsAwarded_nonnegative")
+}
+
+model TaskAssignment {
+  id          String @id
+  householdId String
+  taskId      String
+  userId      String
+  position    Int
+  assignedAt  TimestamptzString @default(now())
+
+  task Task @relation(fields: [householdId, taskId], references: [householdId, id], onDelete: Restrict)
+  member HouseholdMember @relation(fields: [householdId, userId], references: [householdId, userId], onDelete: Restrict)
+
+  @@unique([householdId, taskId, userId])
+  @@unique([householdId, taskId, position])
+  @@index([householdId, userId])
+  @@check(expression: sql`"position" >= 0`, name: "TaskAssignment_position_nonnegative")
 }
 
 model TaskCompletion {
@@ -194,6 +214,7 @@ model TaskCompletion {
   reopenerMembership HouseholdMember? @relation("TaskCompletionReopenerMembership",
     fields: [householdId, reopenedBy], references: [householdId, userId], onDelete: Restrict)
   transactions PointsTransaction[]
+  awardShares TaskCompletionAward[]
 
   @@unique([householdId, id])
   @@unique([householdId, idempotencyKey])
@@ -202,6 +223,24 @@ model TaskCompletion {
   @@index([householdId, completedAt])
   @@check(expression: sql`"pointsAwarded" >= 0`, name: "TaskCompletion_pointsAwarded_nonnegative")
   @@check(expression: sql`("reopenedAt" IS NULL AND "reopenedBy" IS NULL AND "reopenIdempotencyKey" IS NULL) OR ("reopenedAt" IS NOT NULL AND "reopenedBy" IS NOT NULL AND "reopenIdempotencyKey" IS NOT NULL)`, name: "TaskCompletion_reopen_fields_consistent")
+}
+
+model TaskCompletionAward {
+  id               String @id
+  householdId      String
+  taskCompletionId String
+  userId           String
+  pointsAwarded    Int
+  position         Int
+
+  completion TaskCompletion @relation(fields: [householdId, taskCompletionId], references: [householdId, id], onDelete: Restrict)
+  recipient HouseholdMember @relation(fields: [householdId, userId], references: [householdId, userId], onDelete: Restrict)
+
+  @@unique([householdId, taskCompletionId, userId])
+  @@unique([householdId, taskCompletionId, position])
+  @@index([householdId, userId])
+  @@check(expression: sql`"pointsAwarded" >= 0`, name: "TaskCompletionAward_points_nonnegative")
+  @@check(expression: sql`"position" >= 0`, name: "TaskCompletionAward_position_nonnegative")
 }
 
 model PointsTransaction {
@@ -226,7 +265,7 @@ model PointsTransaction {
 
   @@unique([householdId, id])
   @@unique([householdId, idempotencyKey])
-  @@unique([taskCompletionId, type])
+  @@unique([taskCompletionId, userId, type])
   @@unique([rewardRedemptionId, type])
   @@unique([householdId, reversesTransactionId])
   @@index([householdId, userId, createdAt])

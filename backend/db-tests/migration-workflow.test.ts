@@ -14,12 +14,14 @@ const tasksPointsDirectory = '20261228T1103_tasks_points';
 const nonnegativePointsDirectory = '20261228T1121_prevent_negative_points';
 const rewardsDirectory = '20261228T1217_rewards_redemptions';
 const authHouseholdsDirectory = '20261228T1306_auth_households';
+const taskEnhancementsDirectory = '20261229T1119_task_multi_assignments';
 const baselineHash = '234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13';
 const membershipHash = 'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49';
 const tasksPointsHash = '229dacd6ebacfc7e2fe69856f9935fa43753278047ce51858a6c32124b62ca5e';
 const finalHash = 'c389e6008430feb4aea75d7f6fc921dc9afc6fc3529d1751a88dcc75f5c60740';
 const rewardsHash = '5aab00173af2e30483f7ce90e06260583395cac3dc78f6dcccac70638b055f40';
 const authHouseholdsHash = '1a437fbe7f7c4e4d301f3696b0559008aa6de1668c20ef893a5ae679224db1ce';
+const taskEnhancementsHash = '4f067e6ad0fa9a6abeb53ac7b44e82c7c57465a4e750ecdf27d45de70a356414';
 const baselineSnapshotDirectory = baselineHash;
 const membershipSnapshotDirectory = membershipHash;
 const tasksPointsSnapshotDirectory = tasksPointsHash;
@@ -269,6 +271,14 @@ async function applyAuthHouseholdsMigration(url: string) {
   const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1c-test', '--json'], url));
   expect(status.state).toBe('up-to-date');
   expect(status.migrations?.find((item) => item.dirName === authHouseholdsDirectory)?.status).toBe('applied');
+}
+
+async function applyTaskEnhancementsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'task-enhancements-test'], url);
+  expectPrismaSuccess(result, 'Applying multi-assignee task migration and historical backfill');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-enhancements-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === taskEnhancementsDirectory)?.status).toBe('applied');
 }
 
 async function expectAuthHouseholdsSchema(client: Client) {
@@ -669,7 +679,8 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await cp(path.join(sourceApp, nonnegativePointsDirectory), path.join(targetApp, nonnegativePointsDirectory), { recursive: true });
     await cp(path.join(sourceApp, rewardsDirectory), path.join(targetApp, rewardsDirectory), { recursive: true });
     await cp(path.join(sourceApp, authHouseholdsDirectory), path.join(targetApp, authHouseholdsDirectory), { recursive: true });
-    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash]) {
+    await cp(path.join(sourceApp, taskEnhancementsDirectory), path.join(targetApp, taskEnhancementsDirectory), { recursive: true });
+    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash]) {
       await cp(
         path.join(sourceMigrations, 'snapshots', snapshot),
         path.join(temporaryMigrationDirectory, 'snapshots', snapshot),
@@ -699,6 +710,10 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await writeFile(
       path.join(targetApp, 'refs', 'phase1c-test.json'),
       JSON.stringify({ formatVersion: 1, hash: authHouseholdsHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'task-enhancements-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: taskEnhancementsHash, invariants: [] }, null, 2),
     );
 
     temporaryConfigPath = path.join(temporaryRoot, 'prisma.migration-test.config.ts');
@@ -787,6 +802,7 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyFinalPointsMigration(database.url);
       await applyRewardsMigration(database.url);
       await applyAuthHouseholdsMigration(database.url);
+      await applyTaskEnhancementsMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectMembershipSchema(client);
         await expectTasksPointsSchema(client);
@@ -872,12 +888,21 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
              'completion_before_rewards', 10, 'TASK_COMPLETION', $3)`,
           [householdId, assigneeId, key],
         );
+        await client.query('UPDATE "Task" SET "status" = \'COMPLETED\' WHERE "id" = $1', [ids!.tasks[1]]);
+        await client.query(
+          `INSERT INTO "TaskCompletion" ("id", "householdId", "taskId", "completedBy", "awardedTo",
+             "pointsAwarded", "idempotencyKey") VALUES ('completion_without_ledger', $1, $2, $3, $3, 7,
+             'ed8839be-719f-4d19-907a-dc408bb146e3')`,
+          [ids!.households[1], ids!.tasks[1], ids!.users[3]],
+        );
         await client.query(
           'UPDATE "HouseholdPoints" SET "points" = "points" + 10 WHERE "householdId" = $1 AND "userId" = $2',
           [householdId, assigneeId],
         );
       });
       await applyRewardsMigration(database.url);
+      await applyAuthHouseholdsMigration(database.url);
+      await applyTaskEnhancementsMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectRewardsSchema(client);
         const ledger = await client.query(
@@ -896,6 +921,28 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
           ['points_a_member'],
         );
         expect(points.rows[0].points).toBe(90);
+        const assignments = await client.query(
+          'SELECT "householdId", "taskId", "userId", "position" FROM "TaskAssignment" WHERE "taskId" = $1',
+          ['task_a'],
+        );
+        expect(assignments.rows).toEqual([{ householdId: 'household_a', taskId: 'task_a', userId: 'user_a_member', position: 0 }]);
+        const historicalAwards = await client.query(
+          'SELECT "taskCompletionId", "userId", "pointsAwarded", "position" FROM "TaskCompletionAward" WHERE "taskCompletionId" = $1',
+          ['completion_before_rewards'],
+        );
+        expect(historicalAwards.rows).toEqual([{
+          taskCompletionId: 'completion_before_rewards',
+          userId: 'user_a_member',
+          pointsAwarded: 10,
+          position: 0,
+        }]);
+        const ambiguousAward = await client.query(
+          'SELECT count(*)::int AS count FROM "TaskCompletionAward" WHERE "taskCompletionId" = $1',
+          ['completion_without_ledger'],
+        );
+        expect(ambiguousAward.rows[0].count).toBe(0);
+        const ledgerCount = await client.query('SELECT count(*)::int AS count FROM "PointsTransaction" WHERE "taskCompletionId" = $1', ['completion_before_rewards']);
+        expect(ledgerCount.rows[0].count).toBe(1);
       });
     } finally {
       await dropDatabase(database.name);

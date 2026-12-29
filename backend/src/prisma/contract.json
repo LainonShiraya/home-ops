@@ -36,8 +36,16 @@
       "model": "Task",
       "namespace": "public"
     },
+    "TaskAssignment": {
+      "model": "TaskAssignment",
+      "namespace": "public"
+    },
     "TaskCompletion": {
       "model": "TaskCompletion",
+      "namespace": "public"
+    },
+    "TaskCompletionAward": {
+      "model": "TaskCompletionAward",
       "namespace": "public"
     },
     "User": {
@@ -799,6 +807,40 @@
                 },
                 "to": {
                   "model": "RewardRedemption",
+                  "namespace": "public"
+                }
+              },
+              "taskAssignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskAssignment",
+                  "namespace": "public"
+                }
+              },
+              "taskCompletionAwards": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskCompletionAward",
                   "namespace": "public"
                 }
               },
@@ -1735,6 +1777,23 @@
                   "namespace": "public"
                 }
               },
+              "assignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "taskId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskAssignment",
+                  "namespace": "public"
+                }
+              },
               "completions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1864,6 +1923,114 @@
               "table": "Task"
             }
           },
+          "TaskAssignment": {
+            "fields": {
+              "assignedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "taskId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "member": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "task": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "taskId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "assignedAt": {
+                  "column": "assignedAt"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "taskId": {
+                  "column": "taskId"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskAssignment"
+            }
+          },
           "TaskCompletion": {
             "fields": {
               "awardedTo": {
@@ -1976,6 +2143,23 @@
                 },
                 "to": {
                   "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "awardShares": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "taskCompletionId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskCompletionAward",
                   "namespace": "public"
                 }
               },
@@ -2121,6 +2305,114 @@
               },
               "namespaceId": "public",
               "table": "TaskCompletion"
+            }
+          },
+          "TaskCompletionAward": {
+            "fields": {
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pointsAwarded": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "taskCompletionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "completion": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "taskCompletionId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "TaskCompletion",
+                  "namespace": "public"
+                }
+              },
+              "recipient": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "pointsAwarded": {
+                  "column": "pointsAwarded"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "taskCompletionId": {
+                  "column": "taskCompletionId"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskCompletionAward"
             }
           },
           "User": {
@@ -3364,6 +3656,7 @@
                 {
                   "columns": [
                     "taskCompletionId",
+                    "userId",
                     "type"
                   ]
                 }
@@ -4133,6 +4426,138 @@
                 }
               ]
             },
+            "TaskAssignment": {
+              "checks": [
+                {
+                  "expression": "\"position\" >= 0",
+                  "name": "TaskAssignment_position_nonnegative_f43e8efc",
+                  "prefix": "TaskAssignment_position_nonnegative"
+                }
+              ],
+              "columns": {
+                "assignedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "taskId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskAssignment_householdId_taskId_idx_60311162"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "taskId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskAssignment"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskAssignment_householdId_userId_idx_b576ce14"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskAssignment"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId"
+                  ],
+                  "name": "TaskAssignment_householdId_taskId_idx_60311162",
+                  "prefix": "TaskAssignment_householdId_taskId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "name": "TaskAssignment_householdId_userId_idx_b576ce14",
+                  "prefix": "TaskAssignment_householdId_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId",
+                    "position"
+                  ]
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId",
+                    "userId"
+                  ]
+                }
+              ]
+            },
             "TaskCompletion": {
               "checks": [
                 {
@@ -4463,6 +4888,139 @@
                 }
               ]
             },
+            "TaskCompletionAward": {
+              "checks": [
+                {
+                  "expression": "\"pointsAwarded\" >= 0",
+                  "name": "TaskCompletionAward_points_nonnegative_654c1e67",
+                  "prefix": "TaskCompletionAward_points_nonnegative"
+                },
+                {
+                  "expression": "\"position\" >= 0",
+                  "name": "TaskCompletionAward_position_nonnegative_f43e8efc",
+                  "prefix": "TaskCompletionAward_position_nonnegative"
+                }
+              ],
+              "columns": {
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "pointsAwarded": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "taskCompletionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskCompletionAward_householdId_taskCompletionId_idx_59260f82"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "taskCompletionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskCompletionAward"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskCompletion"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskCompletionAward_householdId_userId_idx_b576ce14"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskCompletionAward"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskCompletionId"
+                  ],
+                  "name": "TaskCompletionAward_householdId_taskCompletionId_idx_59260f82",
+                  "prefix": "TaskCompletionAward_householdId_taskCompletionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "name": "TaskCompletionAward_householdId_userId_idx_b576ce14",
+                  "prefix": "TaskCompletionAward_householdId_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskCompletionId",
+                    "position"
+                  ]
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "taskCompletionId",
+                    "userId"
+                  ]
+                }
+              ]
+            },
             "User": {
               "columns": {
                 "clerkId": {
@@ -4680,7 +5238,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1a437fbe7f7c4e4d301f3696b0559008aa6de1668c20ef893a5ae679224db1ce"
+    "storageHash": "4f067e6ad0fa9a6abeb53ac7b44e82c7c57465a4e750ecdf27d45de70a356414"
   },
   "execution": {
     "executionHash": "c15e5492d7f3bb61d9773d3e17d8aa98e1ffb8e391a49a2e7bdc8bc44d5c9884",

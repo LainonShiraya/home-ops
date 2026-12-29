@@ -1,7 +1,7 @@
 import { CalendarDays, CircleCheck, Circle } from "lucide-react";
 import type { Task } from "../../types/task";
 import { formatDate } from "../../utils/date";
-import { repetitionLabels } from "../../utils/taskUtils";
+import { getTaskPoints, repetitionLabels, splitTaskPoints } from "../../utils/taskUtils";
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
 
 type TaskCardProps = {
@@ -16,8 +16,10 @@ function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false }: TaskC
   const isCompleted = task.status === "completed";
   const formattedDueDate = formatDate(task.dueDate);
   const { members, currentUserId } = useHouseholds();
-  const assignee = members.find((member) => member.id === task.assigneeId);
-  const canComplete = task.assigneeId === currentUserId;
+  const assigneeIds = task.assigneeIds?.length ? task.assigneeIds : [task.assigneeId];
+  const assignees = assigneeIds.map((id) => task.assignees?.find((person) => person.id === id) ?? members.find((member) => member.id === id)).filter(Boolean);
+  const expectedShares = splitTaskPoints(getTaskPoints(task.priority), assigneeIds);
+  const canComplete = assigneeIds.includes(currentUserId ?? "");
 
   return (
     <article
@@ -44,7 +46,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false }: TaskC
             ? isCompleted
               ? "Otwórz ponownie zadanie"
               : "Oznacz jako wykonane"
-            : `Tylko ${assignee?.name ?? "przypisana osoba"} może ukończyć to zadanie`
+            : "Zadanie może ukończyć przypisana osoba"
         }
         className={`
     mt-0.5 flex shrink-0 flex-col items-center gap-1 transition
@@ -107,9 +109,11 @@ function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false }: TaskC
               ? "Średni"
               : "Niski"}
         </span>
-        <p className="text-sm text-slate-500 flex-1 min-w-[70px]">
-          👤 {assignee?.name ?? "Nieprzypisane"}
-        </p>
+        <div className="flex max-w-36 flex-wrap justify-end gap-1" aria-label="Przypisane osoby">
+          {assignees.map((assignee, index) => <span key={assignee?.id ?? index} title={assignee?.name ?? "Przypisana osoba"} className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800">{assignee?.name?.slice(0, 1).toUpperCase() ?? "?"}</span>)}
+        </div>
+        {!isCompleted && <p className="text-right text-[11px] text-slate-500">Pula {getTaskPoints(task.priority)} pkt · {expectedShares.map((share) => `${assignees.find((person) => person?.id === share.userId)?.name ?? "Osoba"} ${share.pointsAwarded}`).join(" / ")}</p>}
+        {task.completion && <p className="max-w-36 text-right text-[11px] text-slate-500">Wykonał(a): {task.completion.completedByName ?? members.find((member) => member.id === task.completion?.completedBy)?.name ?? "członek domu"}{task.completion.awards.length > 0 && <span className="block">{task.completion.awards.map((award) => `${award.name ?? members.find((member) => member.id === award.userId)?.name ?? "Osoba"} +${award.pointsAwarded}`).join(", ")}</span>}</p>}
         {!isCompleted && <div className="flex flex-col gap-1 min-[500px]:flex-row">
           <button
             className="text-sm text-slate-500 rounded-full bg-blue-600 text-white

@@ -4,6 +4,9 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsArray,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsUUID,
   Min,
 } from 'class-validator';
@@ -32,6 +35,13 @@ export class UpdateTaskDto {
   @IsOptional()
   @IsUUID()
   assigneeId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  assigneeIds?: string[];
 
   @IsOptional()
   @IsInt()

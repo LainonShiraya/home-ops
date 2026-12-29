@@ -41,3 +41,14 @@ export const getTaskPoints = (priority: TaskPriority) => {
       return 5;
   }
 };
+
+export function splitTaskPoints(points: number, assigneeIds: readonly string[]) {
+  if (assigneeIds.length === 0) return [];
+  const base = Math.floor(points / assigneeIds.length);
+  const remainder = points % assigneeIds.length;
+  return assigneeIds.map((userId, position) => ({
+    userId,
+    position,
+    pointsAwarded: base + (position < remainder ? 1 : 0),
+  }));
+}

@@ -9,6 +9,7 @@ import type {
 } from "../../types/task";
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
 import { getApiErrorMessage } from "../../api/apiClient";
+import { getTaskPoints, splitTaskPoints } from "../../utils/taskUtils";
 type TaskFormProps = {
   onSubmit: (input: TaskInput) => Promise<void>;
   onCancel: () => void;
@@ -59,6 +60,7 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
   const [priority, setPriority] = useState<TaskPriority>(
     initialValues?.priority ?? "medium",
   );
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>(initialValues?.assigneeIds ?? (initialValues?.assigneeId ? [initialValues.assigneeId] : currentUserId ? [currentUserId] : []));
 
   const [formState, formAction] = useActionState(
     async (
@@ -77,6 +79,9 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
       if (!dueDate) {
         errors.dueDate = "Termin jest wymagany";
       }
+      if (selectedAssignees.length === 0) {
+        errors.request = "Wybierz co najmniej jedną osobę";
+      }
 
       if (Object.keys(errors).length > 0) {
         return { errors };
@@ -87,7 +92,7 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         category: String(formData.get("category") ?? "Dom"),
         priority,
         dueDate,
-        assigneeId: String(formData.get("assigneeId") ?? currentUserId ?? ""),
+        assigneeIds: selectedAssignees,
         repetition: formData.get("repetition") as TaskRepetition,
       };
 
@@ -218,30 +223,34 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
       <div>
         <label
-          htmlFor="assigneeId"
+          htmlFor="assigneeIds"
           className="mb-2 block text-sm font-medium text-slate-700"
         >
-          Przypisz do
+          Przypisz osoby
         </label>
-
-        <select
-          id="assigneeId"
-          name="assigneeId"
-          defaultValue={initialValues?.assigneeId ?? currentUserId ?? ""}
-          className="
-            w-full rounded-xl border border-slate-200
-            bg-white px-4 py-3 text-sm
-            outline-none
-            focus:border-blue-500
-            focus:ring-2 focus:ring-blue-100
-          "
-        >
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          {selectedAssignees.map((id) => {
+            const member = members.find((candidate) => candidate.id === id);
+            if (!member) return null;
+            return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-1 pl-2 pr-1 text-xs text-blue-800">
               {member.name}
-            </option>
-          ))}
-        </select>
+              <button type="button" aria-label={`Usuń ${member.name} z przypisania`} onClick={() => setSelectedAssignees((current) => current.filter((value) => value !== id))} className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-blue-100">×</button>
+            </span>;
+          })}
+          {members.length > 1 && <button type="button" onClick={() => setSelectedAssignees(selectedAssignees.length === members.length ? [] : members.map((member) => member.id))} className="min-h-8 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600">{selectedAssignees.length === members.length ? "Odznacz wszystkie" : "Wybierz wszystkie"}</button>}
+        </div>
+
+        <div id="assigneeIds" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {members.map((member) => {
+            const checked = selectedAssignees.includes(member.id);
+            return <label key={member.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm ${checked ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}>
+              <input type="checkbox" checked={checked} onChange={() => setSelectedAssignees((current) => checked ? current.filter((id) => id !== member.id) : [...current, member.id])} className="h-4 w-4 accent-blue-600" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700">{member.name.slice(0, 1).toUpperCase()}</span>
+              <span>{member.name}</span>
+            </label>;
+          })}
+        </div>
+        {selectedAssignees.length > 0 && <p className="mt-2 text-xs text-slate-500">Pula {getTaskPoints(priority)} pkt · {splitTaskPoints(getTaskPoints(priority), selectedAssignees).map((share) => `${members.find((member) => member.id === share.userId)?.name ?? "Osoba"}: ${share.pointsAwarded}`).join(" · ")}</p>}
       </div>
 
       {/* Due date */}
