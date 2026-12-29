@@ -5,9 +5,10 @@ type TaskDeleteModalProps = {
   task: Task | null;
   onConfirm: () => void;
   onClose: () => void;
+  isPending?: boolean;
 };
 
-function TaskDeleteModal({ task, onConfirm, onClose }: TaskDeleteModalProps) {
+function TaskDeleteModal({ task, onConfirm, onClose, isPending = false }: TaskDeleteModalProps) {
   useEffect(() => {
     if (!task) {
       return;
@@ -74,6 +75,7 @@ function TaskDeleteModal({ task, onConfirm, onClose }: TaskDeleteModalProps) {
         <div className="mt-6 flex gap-2">
           <button
             type="button"
+            disabled={isPending}
             onClick={onClose}
             className="
               flex-1 rounded-xl
@@ -90,6 +92,7 @@ function TaskDeleteModal({ task, onConfirm, onClose }: TaskDeleteModalProps) {
 
           <button
             type="button"
+            disabled={isPending}
             onClick={onConfirm}
             className="
               flex-1 rounded-xl
@@ -101,7 +104,7 @@ function TaskDeleteModal({ task, onConfirm, onClose }: TaskDeleteModalProps) {
               hover:bg-red-700
             "
           >
-            Usuń
+            {isPending ? "Usuwanie..." : "Usuń"}
           </button>
         </div>
       </div>

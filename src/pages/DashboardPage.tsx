@@ -2,6 +2,7 @@ import TaskCard from "../components/tasks/TaskCard";
 import TaskFilters, { type TaskFilter } from "../components/tasks/TaskFilters";
 import TaskStats from "../components/tasks/TaskStats";
 import { useState } from "react";
+import { getApiErrorMessage } from "../api/apiClient";
 import { sortTasksByPriority } from "../utils/taskUtils";
 import { useTaskUI } from "../context/TaskUIContext/useTaskUI";
 import TaskModal from "../components/tasks/TaskModal";
@@ -17,8 +18,10 @@ function DashboardPage() {
   const { isTaskModalOpen, openTaskModal, closeTaskModal } = useTaskUI();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
-  const { tasks, createTask, updateTask, deleteTask, toggleTaskStatus } =
+  const { tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus } =
     useTasks();
+  const [actionError, setActionError] = useState("");
+  const [isDeletingTask, setIsDeletingTask] = useState(false);
   const householdTasks = tasks.filter(
     (task) => task.householdId === activeHousehold?.id,
   );
@@ -42,18 +45,18 @@ function DashboardPage() {
     }),
   );
 
-  const handleCreateTask = (input: TaskInput) => {
-    createTask(input);
+  const handleCreateTask = async (input: TaskInput) => {
+    await createTask(input);
     setSelectedTask(null);
     closeTaskModal();
   };
 
-  const handleUpdateTask = (input: TaskInput) => {
+  const handleUpdateTask = async (input: TaskInput) => {
     if (!selectedTask) {
       return;
     }
 
-    updateTask(selectedTask.id, input);
+    await updateTask(selectedTask.id, input);
     setSelectedTask(null);
     closeTaskModal();
   };
@@ -62,13 +65,26 @@ function DashboardPage() {
     openTaskModal();
   };
 
-  const confirmDeleteTask = () => {
+  const confirmDeleteTask = async () => {
     if (!taskToDelete) {
       return;
     }
 
-    deleteTask(taskToDelete.id);
-    setTaskToDelete(null);
+    try {
+      setActionError("");
+      setIsDeletingTask(true);
+      await deleteTask(taskToDelete.id);
+      setTaskToDelete(null);
+    } catch (error) {
+      setActionError(getApiErrorMessage(error));
+    } finally {
+      setIsDeletingTask(false);
+    }
+  };
+  const handleToggleTask = async (taskId: string) => {
+    setActionError("");
+    try { await toggleTaskStatus(taskId); }
+    catch (error) { setActionError(getApiErrorMessage(error)); }
   };
   if (!activeHousehold) {
     return <HouseholdEmptyState />;
@@ -89,12 +105,14 @@ function DashboardPage() {
         myTasks={myTasks.length}
         completed={completedTasks.length}
       />
+      {actionError && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</p>}
       <section className="mt-6 space-y-3">
         {filteredTasks.map((task) => (
           <TaskCard
             key={task.id}
             task={task}
-            onToggle={toggleTaskStatus}
+            onToggle={(taskId) => { void handleToggleTask(taskId); }}
+            isPending={pendingTaskIds.includes(task.id)}
             onEdit={handleEditTask}
             onDelete={setTaskToDelete}
           />
@@ -113,6 +131,7 @@ function DashboardPage() {
         task={taskToDelete}
         onConfirm={confirmDeleteTask}
         onClose={() => setTaskToDelete(null)}
+        isPending={isDeletingTask}
       />
     </main>
   );

@@ -9,9 +9,10 @@ type TaskCardProps = {
   onToggle: (taskId: string) => void;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
+  isPending?: boolean;
 };
 
-function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
+function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false }: TaskCardProps) {
   const isCompleted = task.status === "completed";
   const formattedDueDate = formatDate(task.dueDate);
   const { members, currentUserId } = useHouseholds();
@@ -31,22 +32,22 @@ function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
     >
       <button
         type="button"
-        disabled={!canComplete}
+        disabled={!canComplete || isPending}
         onClick={() => onToggle(task.id)}
         aria-label={
           isCompleted
-            ? `Oznacz "${task.title}" jako niewykonane`
+            ? `Otwórz ponownie zadanie "${task.title}"`
             : `Oznacz "${task.title}" jako wykonane`
         }
         title={
           canComplete
             ? isCompleted
-              ? "Oznacz jako niewykonane"
+              ? "Otwórz ponownie zadanie"
               : "Oznacz jako wykonane"
             : `Tylko ${assignee?.name ?? "przypisana osoba"} może ukończyć to zadanie`
         }
         className={`
-    mt-0.5 shrink-0 transition
+    mt-0.5 flex shrink-0 flex-col items-center gap-1 transition
     ${
       canComplete
         ? "cursor-pointer text-slate-400 hover:text-blue-600"
@@ -55,7 +56,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
   `}
       >
         {isCompleted ? (
-          <CircleCheck className="text-blue-600" size={22} />
+          <><CircleCheck className="text-blue-600" size={22} /><span className="max-w-14 text-center text-[9px] leading-3 text-blue-700">Otwórz ponownie</span></>
         ) : (
           <Circle size={22} />
         )}
@@ -86,7 +87,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
         </div>
       </div>
 
-      <div className="ml-4 flex shrink-0 flex-col items-end gap-1">
+      <div className="ml-1 flex min-w-0 shrink-0 flex-col items-end gap-1 sm:ml-4">
         <span
           className={`
           shrink-0 rounded-full px-2.5 py-1 text-xs font-medium px-4 py-1 
@@ -109,7 +110,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
         <p className="text-sm text-slate-500 flex-1 min-w-[70px]">
           👤 {assignee?.name ?? "Nieprzypisane"}
         </p>
-        <div className="flex flex-col gap-1 min-[500px]:flex-row">
+        {!isCompleted && <div className="flex flex-col gap-1 min-[500px]:flex-row">
           <button
             className="text-sm text-slate-500 rounded-full bg-blue-600 text-white
     shadow-lg transition
@@ -132,7 +133,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
           >
             Usuń
           </button>
-        </div>
+        </div>}
       </div>
     </article>
   );

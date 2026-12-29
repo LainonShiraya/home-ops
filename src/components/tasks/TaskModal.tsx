@@ -6,7 +6,7 @@ import type { TaskInput, Task } from "../../types/task";
 
 type TaskModalProps = {
   isOpen: boolean;
-  onSubmit: (input: TaskInput) => void;
+  onSubmit: (input: TaskInput) => Promise<void>;
   onClose: () => void;
   initialValues?: Task;
 };

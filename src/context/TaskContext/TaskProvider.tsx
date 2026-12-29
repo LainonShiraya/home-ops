@@ -1,8 +1,9 @@
 import { useAuth } from '@clerk/react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { apiRequest } from '../../api/apiClient';
 import type { Task, TaskInput } from '../../types/task';
 import { getTaskPoints } from '../../utils/taskUtils';
+import { secureUuid } from '../../utils/secureUuid';
 import { useHouseholds } from '../HouseholdContext/useHouseholds';
 import { useNotifications } from '../NotificationContext/useNotifications';
 import { TaskContext } from './TaskContext';
@@ -18,6 +19,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const [taskState, setTaskState] = useState<{ householdId: string; rows: Task[] }>();
   const tasks = useMemo(() => taskState && taskState.householdId === activeHousehold?.id ? taskState.rows : [], [activeHousehold?.id, taskState]);
   const [reload, setReload] = useState(0);
+  const [pendingTaskIds, setPendingTaskIds] = useState<string[]>([]);
+  const pendingRef = useRef(new Set<string>());
+  const idempotencyKeys = useRef(new Map<string, string>());
   useEffect(() => {
     const householdId = activeHousehold?.id;
     if (!householdId) return;
@@ -42,14 +46,25 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   }, [getToken]);
   const toggleTaskStatus = useCallback(async (taskId: string) => {
     const task = tasks.find((item) => item.id === taskId);
-    if (!task) return;
+    if (!task || pendingRef.current.has(taskId)) return;
     const next = task.status === 'completed' ? 'reopen' : 'complete';
-    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/${next}`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } });
-    setReload((value) => value + 1);
-    await refreshPoints();
-    if (next === 'complete' && task.createdBy !== currentUserId) {
-      addNotification({ householdId: task.householdId, userId: task.createdBy, type: 'task-completed', title: 'Zadanie ukończone', message: `Ukończono „${task.title}”.` });
+    const operationId = `${taskId}:${next}`;
+    const key = idempotencyKeys.current.get(operationId) ?? secureUuid();
+    idempotencyKeys.current.set(operationId, key);
+    pendingRef.current.add(taskId);
+    setPendingTaskIds((ids) => [...ids, taskId]);
+    try {
+      await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/${next}`, { method: 'POST', headers: { 'Idempotency-Key': key } });
+      idempotencyKeys.current.delete(operationId);
+      setReload((value) => value + 1);
+      await refreshPoints();
+      if (next === 'complete' && task.createdBy !== currentUserId) {
+        addNotification({ householdId: task.householdId, userId: task.createdBy, type: 'task-completed', title: 'Zadanie ukończone', message: `Ukończono „${task.title}”.` });
+      }
+    } finally {
+      pendingRef.current.delete(taskId);
+      setPendingTaskIds((ids) => ids.filter((id) => id !== taskId));
     }
   }, [addNotification, currentUserId, getToken, refreshPoints, tasks]);
-  return <TaskContext.Provider value={{ tasks, createTask, updateTask, deleteTask, toggleTaskStatus }}>{children}</TaskContext.Provider>;
+  return <TaskContext.Provider value={{ tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus }}>{children}</TaskContext.Provider>;
 }

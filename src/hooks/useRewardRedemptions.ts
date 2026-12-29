@@ -1,6 +1,7 @@
 import { useAuth } from '@clerk/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api/apiClient';
+import { secureUuid } from '../utils/secureUuid';
 import { useHouseholds } from '../context/HouseholdContext/useHouseholds';
 import type { RewardRedemption } from '../types/rewardRedemption';
 
@@ -12,6 +13,8 @@ export function useRewardRedemptions() {
   const [redemptionState, setRedemptionState] = useState<{ householdId: string; rows: (RewardRedemption & { status: string; rewardTitle?: string })[] }>();
   const householdRedemptions = redemptionState && redemptionState.householdId === activeHousehold?.id ? redemptionState.rows : [];
   const [reload, setReload] = useState(0);
+  const redemptionKeys = useRef(new Map<string, string>());
+  const pendingRedemptions = useRef(new Set<string>());
   useEffect(() => {
     const householdId = activeHousehold?.id;
     if (!householdId) return;
@@ -20,9 +23,18 @@ export function useRewardRedemptions() {
     return () => { active = false; };
   }, [activeHousehold?.id, getToken, reload]);
   const redeem = useCallback(async (rewardId: string) => {
-    await apiRequest(getToken, `/rewards/${encodeURIComponent(rewardId)}/redemptions`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } });
-    setReload((value) => value + 1);
-    await refreshPoints();
+    if (pendingRedemptions.current.has(rewardId)) return;
+    pendingRedemptions.current.add(rewardId);
+    const key = redemptionKeys.current.get(rewardId) ?? secureUuid();
+    redemptionKeys.current.set(rewardId, key);
+    try {
+      await apiRequest(getToken, `/rewards/${encodeURIComponent(rewardId)}/redemptions`, { method: 'POST', headers: { 'Idempotency-Key': key } });
+      setReload((value) => value + 1);
+      await refreshPoints();
+      redemptionKeys.current.delete(rewardId);
+    } finally {
+      pendingRedemptions.current.delete(rewardId);
+    }
   }, [getToken, refreshPoints]);
   const settle = useCallback(async (id: string, action: 'approve' | 'reject' | 'cancel') => {
     await apiRequest(getToken, `/redemptions/${encodeURIComponent(id)}/${action}`, { method: 'POST' });

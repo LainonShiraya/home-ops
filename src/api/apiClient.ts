@@ -9,7 +9,27 @@ export class ApiError extends Error {
   }
 }
 
-const apiOrigin = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+const configuredApiOrigin = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const usesSameOriginApiProxy = configuredApiOrigin === '/api';
+const apiOrigin = usesSameOriginApiProxy ? '' : configuredApiOrigin.replace(/\/$/, '');
+const apiPathPrefix = usesSameOriginApiProxy ? '/api' : '';
+
+export function getApiErrorMessage(error: unknown, fallback = 'Nie udało się wykonać operacji.'): string {
+  if (error instanceof ApiError) {
+    if (error.status === 409 && /completed task cannot be edited|completed task cannot be deleted/i.test(error.message)) {
+      return 'Ukończonego zadania nie można edytować ani usunąć. Otwórz je ponownie i spróbuj jeszcze raz.';
+    }
+    if (error.status === 409) return 'Stan zadania zmienił się. Odśwież listę i spróbuj ponownie.';
+    if (error.status === 401) return 'Sesja wygasła. Zaloguj się ponownie.';
+    if (error.status === 403) return 'Nie masz uprawnień do wykonania tej operacji.';
+    if (error.status === 404) return 'Nie znaleziono tego elementu. Odśwież widok i spróbuj ponownie.';
+    if (error.status === 400) return 'Dane operacji są nieprawidłowe. Sprawdź formularz i spróbuj ponownie.';
+    if (error.status >= 500) return 'Serwer napotkał problem. Spróbuj ponownie za chwilę.';
+    return error.message || fallback;
+  }
+  if (error instanceof TypeError) return 'Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.';
+  return error instanceof Error ? error.message : fallback;
+}
 
 export async function apiRequest<T>(
   getToken: TokenGetter,
@@ -23,7 +43,7 @@ export async function apiRequest<T>(
   headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
 
-  const response = await fetch(`${apiOrigin}${path}`, { ...init, headers });
+  const response = await fetch(`${apiOrigin}${apiPathPrefix}${path}`, { ...init, headers });
   if (response.status === 204) return undefined as T;
 
   const payload = await response.json().catch(() => undefined) as

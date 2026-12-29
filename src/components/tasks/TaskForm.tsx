@@ -8,8 +8,9 @@ import type {
   TaskRepetition,
 } from "../../types/task";
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
+import { getApiErrorMessage } from "../../api/apiClient";
 type TaskFormProps = {
-  onSubmit: (input: TaskInput) => void;
+  onSubmit: (input: TaskInput) => Promise<void>;
   onCancel: () => void;
   initialValues?: Task;
 };
@@ -18,6 +19,7 @@ type TaskFormState = {
   errors: {
     title?: string;
     dueDate?: string;
+    request?: string;
   };
 };
 
@@ -89,7 +91,11 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         repetition: formData.get("repetition") as TaskRepetition,
       };
 
-      onSubmit(taskInput);
+      try {
+        await onSubmit(taskInput);
+      } catch (error) {
+        return { errors: { request: getApiErrorMessage(error) } };
+      }
 
       return {
         errors: {},
@@ -114,6 +120,7 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
   return (
     <form action={formAction} className="space-y-5">
+      {formState.errors.request && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{formState.errors.request}</p>}
       {/* Title */}
 
       <div>

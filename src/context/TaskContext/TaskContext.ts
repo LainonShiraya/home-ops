@@ -4,6 +4,7 @@ import type { Task, TaskInput } from "../../types/task";
 
 export type TaskContextValue = {
   tasks: Task[];
+  pendingTaskIds: string[];
 
   createTask: (input: TaskInput) => Promise<void>;
   updateTask: (taskId: string, input: TaskInput) => Promise<void>;

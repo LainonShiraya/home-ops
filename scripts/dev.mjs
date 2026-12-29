@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveLanIPv4 } from './lan-config.mjs';
@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const backend = path.join(root, 'backend');
 const args = process.argv.slice(2);
 const lanMode = args.includes('--lan');
+const httpsMode = args.includes('--https');
 const ipArgumentIndex = args.findIndex((argument) => argument === '--ip' || argument.startsWith('--ip='));
 let manualIp;
 if (ipArgumentIndex >= 0) {
@@ -16,13 +17,15 @@ if (ipArgumentIndex >= 0) {
     : args[ipArgumentIndex + 1];
 }
 const unknownArgs = args.filter((argument, index) => argument !== '--lan'
+  && argument !== '--https'
   && argument !== '--ip'
   && !argument.startsWith('--ip=')
   && args[index - 1] !== '--ip');
 if (!lanMode && ipArgumentIndex >= 0) unknownArgs.push('--ip requires LAN mode');
+if (httpsMode && !lanMode) unknownArgs.push('--https requires LAN mode');
 if (unknownArgs.length || (ipArgumentIndex >= 0 && !manualIp)) {
   console.error(`Unsupported dev:stack argument(s): ${unknownArgs.join(', ') || '--ip needs an address'}`);
-  console.error('Use npm run dev:stack:lan [-- --ip 192.168.1.20] for LAN mode.');
+  console.error('Use npm run dev:stack:lan [-- --ip 192.168.1.20] or npm run dev:stack:lan:https.');
   process.exit(1);
 }
 
@@ -47,6 +50,20 @@ if (lanMode) {
     console.error(`Could not select the LAN IPv4 address: ${error.message}`);
     process.exit(1);
   }
+}
+
+let httpsCertificate;
+if (httpsMode) {
+  const certDir = path.join(root, '.certs');
+  mkdirSync(certDir, { recursive: true });
+  const certFile = path.join(certDir, 'homeops-lan.pem');
+  const keyFile = path.join(certDir, 'homeops-lan-key.pem');
+  const mkcert = spawnSync('mkcert', ['-cert-file', certFile, '-key-file', keyFile, lanAddress, 'localhost', '127.0.0.1', '::1'], { cwd: root, stdio: 'inherit', windowsHide: true });
+  if (mkcert.error || mkcert.status !== 0 || !existsSync(certFile) || !existsSync(keyFile)) {
+    console.error('Could not generate the LAN HTTPS certificate. Install mkcert and trust its local CA first; see LOCAL_DEVELOPMENT.md.');
+    process.exit(mkcert.status || 1);
+  }
+  httpsCertificate = { certFile, keyFile };
 }
 
 const requiredEnvFiles = [path.join(root, '.env'), path.join(backend, '.env')];
@@ -89,8 +106,8 @@ const common = {
   stdio: 'inherit',
 };
 const localOrigin = 'http://localhost:5173';
-const frontendOrigin = lanMode ? `http://${lanAddress}:5173` : localOrigin;
-const apiOrigin = lanMode ? `http://${lanAddress}:3000` : 'http://localhost:3000';
+const frontendOrigin = lanMode ? `${httpsMode ? 'https' : 'http'}://${lanAddress}:5173` : localOrigin;
+const apiOrigin = httpsMode ? '/api' : lanMode ? `http://${lanAddress}:3000` : 'http://localhost:3000';
 const allowedOrigins = [...new Set([localOrigin, frontendOrigin])];
 const backendEnv = {
   ...process.env,
@@ -101,10 +118,14 @@ const backendEnv = {
 };
 const frontendEnv = { ...process.env };
 if (lanMode) {
-  backendEnv.HOMEOPS_LAN_HOST = lanAddress;
+  backendEnv.HOMEOPS_LAN_HOST = httpsMode ? '127.0.0.1' : lanAddress;
   backendEnv.CLERK_AUTHORIZED_PARTIES = allowedOrigins.join(',');
   frontendEnv.VITE_API_URL = apiOrigin;
   frontendEnv.VITE_ALLOWED_REDIRECT_ORIGINS = allowedOrigins.join(',');
+  if (httpsMode && httpsCertificate) {
+    frontendEnv.HOMEOPS_HTTPS_CERT = httpsCertificate.certFile;
+    frontendEnv.HOMEOPS_HTTPS_KEY = httpsCertificate.keyFile;
+  }
 }
 const children = [
   spawn(process.execPath, [path.join(backend, 'node_modules', '@nestjs', 'cli', 'bin', 'nest.js'), 'start', '--watch'], {
@@ -134,10 +155,11 @@ process.on('SIGINT', () => stop(0));
 process.on('SIGTERM', () => stop(0));
 
 if (lanMode) {
-  console.log('\nHomeOps LAN Development');
+  console.log(`\nHomeOps LAN ${httpsMode ? 'HTTPS ' : ''}Development`);
   console.log(`- Local frontend: ${localOrigin}`);
   console.log(`- Mobile frontend: ${frontendOrigin}`);
-  console.log(`- API: ${apiOrigin}`);
+  console.log(httpsMode ? '- API: same-origin /api proxy (backend remains on 127.0.0.1:3000)' : `- API: ${apiOrigin}`);
+  if (httpsMode) console.log(`- Open on phone: ${frontendOrigin}`);
   console.log('- PostgreSQL: Local only (127.0.0.1:15432)');
   console.log('- Clerk: Development instance (keys remain in local env files)');
   console.log('- Database migrations are checked but never applied by this command.');
