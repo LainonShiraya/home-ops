@@ -16,11 +16,9 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('keeps only the health route public', async () => {
+    await request(app.getHttpServer()).get('/health').expect(200).expect({ status: 'ok', service: 'home-ops-api' });
+    await request(app.getHttpServer()).get('/').expect(401);
   });
 
   it('rejects task operations when no trusted authenticated actor is present', () => {

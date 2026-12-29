@@ -13,11 +13,13 @@ const membershipDirectory = '20261227T1813_add_membership_integrity';
 const tasksPointsDirectory = '20261228T1103_tasks_points';
 const nonnegativePointsDirectory = '20261228T1121_prevent_negative_points';
 const rewardsDirectory = '20261228T1217_rewards_redemptions';
+const authHouseholdsDirectory = '20261228T1306_auth_households';
 const baselineHash = '234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13';
 const membershipHash = 'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49';
 const tasksPointsHash = '229dacd6ebacfc7e2fe69856f9935fa43753278047ce51858a6c32124b62ca5e';
 const finalHash = 'c389e6008430feb4aea75d7f6fc921dc9afc6fc3529d1751a88dcc75f5c60740';
 const rewardsHash = '5aab00173af2e30483f7ce90e06260583395cac3dc78f6dcccac70638b055f40';
+const authHouseholdsHash = '1a437fbe7f7c4e4d301f3696b0559008aa6de1668c20ef893a5ae679224db1ce';
 const baselineSnapshotDirectory = baselineHash;
 const membershipSnapshotDirectory = membershipHash;
 const tasksPointsSnapshotDirectory = tasksPointsHash;
@@ -259,6 +261,42 @@ async function applyRewardsMigration(url: string) {
   const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1b3-test', '--json'], url));
   expect(status.state).toBe('up-to-date');
   expect(status.migrations?.find((item) => item.dirName === rewardsDirectory)?.status).toBe('applied');
+}
+
+async function applyAuthHouseholdsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'phase1c-test'], url);
+  expectPrismaSuccess(result, 'Applying Phase 1C auth and household migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'phase1c-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === authHouseholdsDirectory)?.status).toBe('applied');
+}
+
+async function expectAuthHouseholdsSchema(client: Client) {
+  const tables = await client.query(
+    `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'
+     AND table_name = ANY($1::text[])`,
+    [['HouseholdInvitation', 'UserSettings']],
+  );
+  expect(tables.rows.map((row) => row.table_name).sort()).toEqual(['HouseholdInvitation', 'UserSettings']);
+  const clerkId = await client.query(
+    `SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public'
+     AND table_name = 'User' AND column_name = 'clerkId'`,
+  );
+  expect(clerkId.rows).toEqual([{ is_nullable: 'YES' }]);
+  const invitationIndexes = await client.query(
+    `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'HouseholdInvitation'`,
+  );
+  expect(invitationIndexes.rows.some((row) => String(row.indexdef).includes('UNIQUE') && String(row.indexdef).includes('status'))).toBe(true);
+  const invitationForeignKeys = await client.query(
+    `SELECT count(*)::int AS count FROM pg_constraint WHERE contype = 'f'
+     AND conrelid = 'public."HouseholdInvitation"'::regclass`,
+  );
+  expect(invitationForeignKeys.rows[0].count).toBe(3);
+  const settingsUnique = await client.query(
+    `SELECT count(*)::int AS count FROM pg_indexes WHERE schemaname = 'public'
+     AND tablename = 'UserSettings' AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND indexdef LIKE '%userId%'`,
+  );
+  expect(settingsUnique.rows[0].count).toBe(1);
 }
 
 async function expectTasksPointsSchema(client: Client) {
@@ -630,7 +668,8 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await cp(path.join(sourceApp, tasksPointsDirectory), path.join(targetApp, tasksPointsDirectory), { recursive: true });
     await cp(path.join(sourceApp, nonnegativePointsDirectory), path.join(targetApp, nonnegativePointsDirectory), { recursive: true });
     await cp(path.join(sourceApp, rewardsDirectory), path.join(targetApp, rewardsDirectory), { recursive: true });
-    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash]) {
+    await cp(path.join(sourceApp, authHouseholdsDirectory), path.join(targetApp, authHouseholdsDirectory), { recursive: true });
+    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash]) {
       await cp(
         path.join(sourceMigrations, 'snapshots', snapshot),
         path.join(temporaryMigrationDirectory, 'snapshots', snapshot),
@@ -656,6 +695,10 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await writeFile(
       path.join(targetApp, 'refs', 'phase1b3-test.json'),
       JSON.stringify({ formatVersion: 1, hash: rewardsHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'phase1c-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: authHouseholdsHash, invariants: [] }, null, 2),
     );
 
     temporaryConfigPath = path.join(temporaryRoot, 'prisma.migration-test.config.ts');
@@ -726,7 +769,7 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     if (errors.length > 0) throw new Error(errors.join('\n'));
   }, 60_000);
 
-  it('initializes an empty database through Phase 1A and Phases 1B.1–1B.3 and verifies the final schema', async () => {
+  it('initializes an empty database through Phase 1A, Phases 1B.1–1B.3, and Phase 1C and verifies the final schema', async () => {
     const database = await createDatabase();
     try {
       const empty = await withClient(database.url, async (client) =>
@@ -743,10 +786,12 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyTasksPointsMigration(database.url);
       await applyFinalPointsMigration(database.url);
       await applyRewardsMigration(database.url);
+      await applyAuthHouseholdsMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectMembershipSchema(client);
         await expectTasksPointsSchema(client);
         await expectRewardsSchema(client);
+        await expectAuthHouseholdsSchema(client);
       });
     } finally {
       await dropDatabase(database.name);
@@ -767,6 +812,7 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyTasksPointsMigration(database.url);
       await applyFinalPointsMigration(database.url);
       await applyRewardsMigration(database.url);
+      await applyAuthHouseholdsMigration(database.url);
       await withClient(database.url, async (client) => {
         expect(await dataSnapshotForComparison(client)).toEqual(before!);
         const memberships = await client.query(

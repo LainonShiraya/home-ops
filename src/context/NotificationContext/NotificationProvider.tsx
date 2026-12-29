@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import { notifications as initialNotifications } from "../../data/notifications";
 import { useHouseholds } from "../HouseholdContext/useHouseholds";
 import { NotificationContext } from "./NotificationContext";
 import type { Notification } from "../../types/notification";
@@ -9,12 +8,12 @@ type NotificationProviderProps = {
 };
 
 function NotificationProvider({ children }: NotificationProviderProps) {
-  const { activeHousehold } = useHouseholds();
+  const { activeHousehold, currentUserId, notificationsMuted } = useHouseholds();
 
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
   const myNotifications = notifications.filter(
-    (notification) => notification.userId === "user-1",
+    (notification) => notification.userId === currentUserId && notification.householdId === activeHousehold?.id,
   );
 
   const unreadCount = myNotifications.filter(
@@ -38,7 +37,7 @@ function NotificationProvider({ children }: NotificationProviderProps) {
     setNotifications((prev) =>
       prev.map((notification) =>
         notification.householdId === activeHousehold?.id &&
-        notification.userId === "user-1"
+        notification.userId === currentUserId
           ? {
               ...notification,
               read: true,
@@ -51,6 +50,7 @@ function NotificationProvider({ children }: NotificationProviderProps) {
   const addNotification = (
     notification: Omit<Notification, "id" | "createdAt" | "read">,
   ) => {
+    if (notificationsMuted || notification.userId !== currentUserId) return;
     const newNotification = {
       ...notification,
       id: Date.now().toString(),

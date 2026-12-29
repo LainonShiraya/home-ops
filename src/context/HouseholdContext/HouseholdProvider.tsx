@@ -1,257 +1,180 @@
-import { useState, type ReactNode } from "react";
+import { useAuth } from '@clerk/react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { apiRequest } from '../../api/apiClient';
+import type { Household, HouseholdPoints } from '../../types/household';
+import type { HouseholdMember, HouseholdMembership } from '../../types/householdMembers';
+import { HouseholdContext } from './HouseholdContext';
 
-import { households as initialHouseholds } from "../../data/households";
-import { householdPoints as initialHouseholdPoints } from "../../data/households";
-
-import type { Household } from "../../types/household";
-import type { HouseholdPoints } from "../../types/household";
-import type {
-  HouseholdMember,
-  HouseholdMembership,
-} from "../../types/householdMembers";
-
-import {
-  householdMemberships as initialMemberships,
-  householdMembers as initialMembers,
-} from "../../data/householdMembers";
-
-import { HouseholdContext } from "./HouseholdContext";
-
-type HouseholdProviderProps = {
-  children: ReactNode;
+type MembershipResponse = {
+  householdId: string;
+  userId: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  household: Household;
 };
 
-export function HouseholdProvider({ children }: HouseholdProviderProps) {
-  const [memberships, setMemberships] =
-    useState<HouseholdMembership[]>(initialMemberships);
+type MemberResponse = {
+  userId: string;
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  user: { id: string; email: string; name: string | null; username: string | null };
+};
 
-  const [households, setHouseholds] = useState<Household[]>(initialHouseholds);
+type CurrentUser = { id: string; email: string; name: string | null; username: string | null };
+const roleFromApi = (role: MembershipResponse['role']): HouseholdMembership['role'] => role.toLowerCase() as HouseholdMembership['role'];
 
-  const [points, setPoints] = useState<HouseholdPoints[]>(
-    initialHouseholdPoints,
-  );
+export function HouseholdProvider({ children }: { children: ReactNode }) {
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const [memberships, setMemberships] = useState<HouseholdMembership[]>([]);
+  const [households, setHouseholds] = useState<Household[]>([]);
+  const [memberState, setMemberState] = useState<{ householdId: string; rows: HouseholdMember[] }>();
+  const [points, setPoints] = useState<HouseholdPoints[]>([]);
+  const [currentUser, setCurrentUser] = useState<CurrentUser>();
+  const [notificationsMuted, setMuted] = useState(false);
+  const [activeHouseholdId, setActiveHouseholdId] = useState(() => localStorage.getItem('homeops.active-household') ?? '');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>();
 
-  const [activeHouseholdId, setActiveHouseholdId] = useState(
-    initialHouseholds[0]?.id ?? "",
-  );
+  const activeHousehold = households.find((household) => household.id === activeHouseholdId);
+  const members = useMemo(() => memberState?.householdId === activeHouseholdId ? memberState.rows : [], [activeHouseholdId, memberState]);
+  const currentUserRole = memberships.find((membership) => membership.householdId === activeHouseholdId)?.role;
 
-  const activeHousehold = households.find(
-    (household) => household.id === activeHouseholdId,
-  );
-
-  const members = memberships
-    .filter((membership) => membership.householdId === activeHouseholdId)
-    .map((membership) =>
-      initialMembers.find((member) => member.id === membership.userId),
-    )
-    .filter((member): member is HouseholdMember => Boolean(member));
-
-  const currentUserPoints = points.find(
-    (entry) =>
-      entry.householdId === activeHouseholdId && entry.userId === "user-1",
-  );
-
-  const createHousehold = (name: string) => {
-    const newHousehold: Household = {
-      id: `home-${Date.now()}`,
-      name,
-    };
-
-    setHouseholds((prev) => [...prev, newHousehold]);
-
-    setMemberships((prev) => [
-      ...prev,
-      {
-        householdId: newHousehold.id,
-        userId: "user-1",
-        role: "owner",
-      },
-    ]);
-
-    setPoints((prev) => [
-      ...prev,
-      {
-        householdId: newHousehold.id,
-        userId: "user-1",
-        points: 0,
-      },
-    ]);
-
-    setActiveHouseholdId(newHousehold.id);
-  };
-
-  const joinHousehold = (householdId: string) => {
-    const household = households.find(
-      (household) => household.id === householdId,
-    );
-
-    if (!household) {
+  const refreshHouseholds = useCallback(async () => {
+    if (!isSignedIn) {
+      setHouseholds([]);
+      setMemberships([]);
+      setCurrentUser(undefined);
+      setMuted(false);
+      setPoints([]);
+      setActiveHouseholdId('');
+      setLoading(false);
       return;
     }
+    setLoading(true);
+    setError(undefined);
+    try {
+      const [me, rows] = await Promise.all([
+        apiRequest<CurrentUser & { settings: { notificationsMuted: boolean } }>(getToken, '/auth/me'),
+        apiRequest<MembershipResponse[]>(getToken, '/households'),
+      ]);
+      setCurrentUser(me);
+      setMuted(me.settings.notificationsMuted);
+      setMemberships(rows.map((row) => ({ householdId: row.householdId, userId: row.userId, role: roleFromApi(row.role) })));
+      const available = rows.map((row) => row.household);
+      setHouseholds(available);
+      const saved = localStorage.getItem('homeops.active-household');
+      const selected = available.some((household) => household.id === saved) ? saved! : available[0]?.id ?? '';
+      setActiveHouseholdId(selected);
+      if (selected) localStorage.setItem('homeops.active-household', selected);
+      else localStorage.removeItem('homeops.active-household');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Nie udało się pobrać gospodarstw.');
+    } finally {
+      setLoading(false);
+    }
+  }, [getToken, isSignedIn]);
 
-    setActiveHouseholdId(household.id);
-  };
+  useEffect(() => {
+    if (!isLoaded) return;
+    const timer = window.setTimeout(() => { void refreshHouseholds(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [isLoaded, refreshHouseholds]);
 
-  const selectHousehold = (householdId: string) => {
+  const refreshPoints = useCallback(async () => {
+    if (!activeHouseholdId || !currentUser) {
+      setPoints([]);
+      return;
+    }
+    const balance = await apiRequest<{ householdId: string; userId: string; points: number }>(
+      getToken,
+      `/households/${encodeURIComponent(activeHouseholdId)}/points/me`,
+    );
+    setPoints([balance]);
+  }, [activeHouseholdId, currentUser, getToken]);
+
+  useEffect(() => {
+    if (!activeHouseholdId || !currentUser) {
+      return;
+    }
+    let active = true;
+    void Promise.all([
+      apiRequest<MemberResponse[]>(getToken, `/households/${encodeURIComponent(activeHouseholdId)}/members`),
+      apiRequest<{ householdId: string; userId: string; points: number }>(getToken, `/households/${encodeURIComponent(activeHouseholdId)}/points/me`),
+    ]).then(([memberRows, balance]) => {
+      if (!active) return;
+      setMemberState({ householdId: activeHouseholdId, rows: memberRows.map((row) => ({
+        id: row.user.id,
+        email: row.user.email,
+        name: row.user.name || row.user.username || row.user.email,
+        role: row.role.toLowerCase() as HouseholdMember['role'],
+      })) });
+      setPoints([balance]);
+    }).catch((requestError: unknown) => {
+      if (active) setError(requestError instanceof Error ? requestError.message : 'Nie udało się pobrać domowników.');
+    });
+    return () => { active = false; };
+  }, [activeHouseholdId, currentUser, getToken]);
+
+  const createHousehold = useCallback(async (name: string) => {
+    const created = await apiRequest<Household>(getToken, '/households', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+    await refreshHouseholds();
+    localStorage.setItem('homeops.active-household', created.id);
+    setActiveHouseholdId(created.id);
+  }, [getToken, refreshHouseholds]);
+
+  const selectHousehold = useCallback((householdId: string) => {
+    if (!households.some((household) => household.id === householdId)) return;
+    localStorage.setItem('homeops.active-household', householdId);
     setActiveHouseholdId(householdId);
-  };
+  }, [households]);
 
-  const getMemberRole = (userId: string) => {
-    return memberships.find(
-      (membership) =>
-        membership.householdId === activeHouseholdId &&
-        membership.userId === userId,
-    )?.role;
-  };
+  const getMemberRole = useCallback((userId: string) => {
+    return members.find((member) => member.id === userId)?.role;
+  }, [members]);
 
-  const deleteHousehold = (householdId: string) => {
-    const membership = memberships.find(
-      (membership) =>
-        membership.householdId === householdId &&
-        membership.userId === "user-1",
-    );
+  const removeMember = useCallback(async (householdId: string, userId: string) => {
+    await apiRequest(getToken, `/households/${encodeURIComponent(householdId)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+    setMemberState((previous) => previous?.householdId === householdId ? { ...previous, rows: previous.rows.filter((member) => member.id !== userId) } : previous);
+  }, [getToken]);
 
-    if (membership?.role !== "owner") {
-      return;
-    }
+  const updateMemberRole = useCallback(async (householdId: string, userId: string, role: 'ADMIN' | 'MEMBER') => {
+    await apiRequest(getToken, `/households/${encodeURIComponent(householdId)}/members/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+    setMemberState((previous) => previous?.householdId === householdId ? { ...previous, rows: previous.rows.map((member) => member.id === userId ? { ...member, role: role.toLowerCase() as HouseholdMember['role'] } : member) } : previous);
+  }, [getToken]);
 
-    setHouseholds((prev) =>
-      prev.filter((household) => household.id !== householdId),
-    );
+  const createInvitation = useCallback((householdId: string, email: string) => apiRequest<{ inviteUrl: string; expiresAt: string }>(
+    getToken,
+    `/households/${encodeURIComponent(householdId)}/invitations`,
+    { method: 'POST', body: JSON.stringify({ email }) },
+  ), [getToken]);
 
-    setMemberships((prev) =>
-      prev.filter((membership) => membership.householdId !== householdId),
-    );
+  const acceptInvitation = useCallback(async (token: string) => {
+    await apiRequest(getToken, '/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) });
+    await refreshHouseholds();
+  }, [getToken, refreshHouseholds]);
 
-    setPoints((prev) =>
-      prev.filter((entry) => entry.householdId !== householdId),
-    );
-
-    if (activeHouseholdId === householdId) {
-      const nextHousehold = households.find(
-        (household) => household.id !== householdId,
-      );
-
-      setActiveHouseholdId(nextHousehold?.id ?? "");
-    }
-  };
-
-  const leaveHousehold = (householdId: string) => {
-    const membership = memberships.find(
-      (membership) =>
-        membership.householdId === householdId &&
-        membership.userId === "user-1",
-    );
-
-    if (!membership || membership.role === "owner") {
-      return;
-    }
-
-    setMemberships((prev) =>
-      prev.filter(
-        (membership) =>
-          !(
-            membership.householdId === householdId &&
-            membership.userId === "user-1"
-          ),
-      ),
-    );
-
-    if (activeHouseholdId === householdId) {
-      const nextHousehold = households.find(
-        (household) => household.id !== householdId,
-      );
-
-      setActiveHouseholdId(nextHousehold?.id ?? "");
-    }
-  };
-
-  const removeMember = (householdId: string, userId: string) => {
-    const ownerMembership = memberships.find(
-      (membership) =>
-        membership.householdId === householdId &&
-        membership.userId === "user-1",
-    );
-
-    if (ownerMembership?.role !== "owner") {
-      return;
-    }
-
-    if (userId === "user-1") {
-      return;
-    }
-
-    setMemberships((prev) =>
-      prev.filter(
-        (membership) =>
-          !(
-            membership.householdId === householdId &&
-            membership.userId === userId
-          ),
-      ),
-    );
-  };
-
-  const addPoints = (userId: string, amount: number) => {
-    if (!activeHousehold || amount === 0) {
-      return;
-    }
-
-    setPoints((prev) =>
-      prev.map((entry) =>
-        entry.householdId === activeHousehold.id && entry.userId === userId
-          ? {
-              ...entry,
-              points: entry.points + amount,
-            }
-          : entry,
-      ),
-    );
-  };
-
-  const spendPoints = (amount: number) => {
-    if (!activeHousehold || !currentUserPoints) {
-      return false;
-    }
-
-    if (amount <= 0 || currentUserPoints.points < amount) {
-      return false;
-    }
-
-    setPoints((prev) =>
-      prev.map((entry) =>
-        entry.householdId === activeHousehold.id && entry.userId === "user-1"
-          ? {
-              ...entry,
-              points: entry.points - amount,
-            }
-          : entry,
-      ),
-    );
-
-    return true;
-  };
+  const currentUserPoints = useMemo(
+    () => points.find((entry) => entry.householdId === activeHouseholdId && entry.userId === currentUser?.id),
+    [activeHouseholdId, currentUser?.id, points],
+  );
+  const setNotificationsMuted = useCallback(async (muted: boolean) => {
+    await apiRequest(getToken, '/auth/settings', { method: 'PATCH', body: JSON.stringify({ notificationsMuted: muted }) });
+    setMuted(muted);
+  }, [getToken]);
 
   return (
-    <HouseholdContext.Provider
-      value={{
-        members,
-        households,
-        activeHousehold,
-        memberships,
-        points,
-        currentUserPoints,
-        createHousehold,
-        joinHousehold,
-        selectHousehold,
-        getMemberRole,
-        deleteHousehold,
-        leaveHousehold,
-        removeMember,
-        addPoints,
-        spendPoints,
-      }}
-    >
+    <HouseholdContext.Provider value={{
+      households, members, activeHousehold, memberships, currentUserId: currentUser?.id,
+      currentUserName: currentUser?.name || currentUser?.username || currentUser?.email,
+      currentUserEmail: currentUser?.email, currentUserRole, loading, error,
+      notificationsMuted, setNotificationsMuted,
+      refreshHouseholds, refreshPoints, createHousehold, selectHousehold, getMemberRole,
+      removeMember, updateMemberRole, createInvitation, acceptInvitation, points, currentUserPoints,
+    }}>
       {children}
     </HouseholdContext.Provider>
   );

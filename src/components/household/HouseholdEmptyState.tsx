@@ -1,15 +1,32 @@
-import { Home, Plus, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { Home, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { useHouseholds } from '../../context/HouseholdContext/useHouseholds';
+import FullPageLoader from '../layout/FullPageLoader';
+import HouseholdModal from './HouseholdModal';
 
-import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
-import HouseholdModal from "./HouseholdModal";
-import JoinHouseholdModal from "./JoinHouseholdModal";
+export default function HouseholdEmptyState() {
+  const { createHousehold, error, loading, refreshHouseholds } = useHouseholds();
+  const [open, setOpen] = useState(false);
 
-function HouseholdEmptyState() {
-  const { createHousehold, joinHousehold } = useHouseholds();
+  if (loading) {
+    return <FullPageLoader fullScreen={false} message="Ładowanie gospodarstwa..." />;
+  }
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isJoinOpen, setIsJoinOpen] = useState(false);
+  if (error) {
+    return (
+      <section role="alert" className="mx-6 mt-6 rounded-xl border border-red-200 bg-red-50 p-5 text-red-900">
+        <h1 className="font-semibold">Nie udało się pobrać gospodarstw</h1>
+        <p className="mt-2 text-sm">{error}</p>
+        <button
+          type="button"
+          onClick={() => void refreshHouseholds()}
+          className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white"
+        >
+          Spróbuj ponownie
+        </button>
+      </section>
+    );
+  }
 
   return (
     <>
@@ -18,57 +35,28 @@ function HouseholdEmptyState() {
           <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
             <Home size={30} />
           </div>
-
-          <h1 className="mt-5 text-2xl font-bold text-slate-900">
-            Nie masz jeszcze domu
-          </h1>
-
+          <h1 className="mt-5 text-2xl font-bold text-slate-900">Nie masz jeszcze gospodarstwa</h1>
           <p className="mt-2 text-sm leading-6 text-slate-500">
-            Utwórz własny dom lub dołącz do istniejącego, aby korzystać z zadań,
-            wydatków i pozostałych funkcji.
+            Utwórz gospodarstwo lub zaakceptuj link zaproszenia od jego właściciela.
           </p>
-
-          <div className="mt-6 space-y-3">
-            <button
-              type="button"
-              onClick={() => setIsCreateOpen(true)}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white transition hover:bg-indigo-700"
-            >
-              <Plus size={18} />
-              Utwórz dom
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsJoinOpen(true)}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-medium text-slate-700 transition hover:bg-slate-50"
-            >
-              <UserPlus size={18} />
-              Dołącz do domu
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white"
+          >
+            <Plus size={18} />
+            Utwórz gospodarstwo
+          </button>
         </div>
       </div>
-
       <HouseholdModal
-        isOpen={isCreateOpen}
+        isOpen={open}
         onSubmit={(name) => {
-          createHousehold(name);
-          setIsCreateOpen(false);
+          void createHousehold(name);
+          setOpen(false);
         }}
-        onClose={() => setIsCreateOpen(false)}
-      />
-
-      <JoinHouseholdModal
-        isOpen={isJoinOpen}
-        onSubmit={(householdId) => {
-          joinHousehold(householdId);
-          setIsJoinOpen(false);
-        }}
-        onClose={() => setIsJoinOpen(false)}
+        onClose={() => setOpen(false)}
       />
     </>
   );
 }
-
-export default HouseholdEmptyState;

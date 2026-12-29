@@ -1,88 +1,9 @@
-import { Gift } from "lucide-react";
-import type { HouseholdMember } from "../../types/householdMembers";
-import type { Reward } from "../../types/reward";
-import type { RewardRedemption } from "../../types/rewardRedemption";
-type RewardRedemptionHistoryProps = {
-  redemptions: RewardRedemption[];
-  rewards: Reward[];
-  members: HouseholdMember[];
-};
-function RewardRedemptionHistory({
-  redemptions,
-  rewards,
-  members,
-}: RewardRedemptionHistoryProps) {
-  if (redemptions.length === 0) {
-    return (
-      <div className="mt-6 border-t border-slate-100 pt-6">
-        <h3 className="font-semibold text-slate-900">
-          Historia wykorzystanych nagród
-        </h3>
+import { Gift } from 'lucide-react';
+import type { HouseholdMember } from '../../types/householdMembers';
+import type { Reward } from '../../types/reward';
+import type { RewardRedemption } from '../../types/rewardRedemption';
 
-        <p className="mt-2 text-sm text-slate-500">
-          Nie wykorzystano jeszcze żadnej nagrody.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mt-6 border-t border-slate-100 pt-6">
-      <h3 className="font-semibold text-slate-900">
-        Historia wykorzystanych nagród
-      </h3>
-
-      <div className="mt-3 space-y-2">
-        {redemptions.map((redemption) => {
-          const reward = rewards.find(
-            (reward) => reward.id === redemption.rewardId,
-          );
-
-          const user = members.find(
-            (member) => member.id === redemption.redeemedBy,
-          );
-
-          if (!reward) {
-            return null;
-          }
-
-          return (
-            <div
-              key={redemption.id}
-              className="flex items-center gap-3 rounded-xl bg-slate-50 p-3"
-            >
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-                <Gift size={18} />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-slate-900">
-                  {reward.title}
-                </p>
-
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Wykorzystał{" "}
-                  <span className="font-medium">
-                    {user?.name ?? "Nieznany użytkownik"}
-                  </span>
-                </p>
-              </div>
-
-              <div className="text-right">
-                <p className="text-sm font-semibold text-indigo-600">
-                  -{redemption.cost} pkt
-                </p>
-
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {new Date(redemption.redeemedAt).toLocaleDateString("pl-PL")}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+type RedemptionView = RewardRedemption & { status?: string; rewardTitle?: string };
+export default function RewardRedemptionHistory({ redemptions, rewards, members, onSettle, canManage = false }: { redemptions: RedemptionView[]; rewards: Reward[]; members: HouseholdMember[]; onSettle?: (id: string, action: 'approve' | 'reject' | 'cancel') => void; canManage?: boolean }) {
+  return <section className="mt-6 border-t border-slate-100 pt-6"><h3 className="font-semibold text-slate-900">Historia realizacji nagród</h3>{redemptions.length === 0 ? <p className="mt-2 text-sm text-slate-500">Nie ma jeszcze realizacji.</p> : <div className="mt-3 space-y-2">{redemptions.map((row) => { const reward = rewards.find((item) => item.id === row.rewardId); const person = members.find((item) => item.id === row.redeemedBy); return <div key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3"><span className="flex size-9 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600"><Gift size={18}/></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{reward?.title ?? row.rewardTitle ?? 'Nagroda'}</p><p className="text-xs text-slate-500">{person?.name ?? 'Domownik'} · {row.status ?? 'APPROVED'}</p></div><div className="text-right"><p className="text-sm font-semibold text-indigo-600">-{row.cost} pkt</p><p className="text-xs text-slate-400">{new Date(row.redeemedAt).toLocaleDateString('pl-PL')}</p></div>{row.status === 'PENDING' && <div className="flex gap-1">{canManage && <><button onClick={() => onSettle?.(row.id, 'approve')} className="rounded bg-green-100 px-2 py-1 text-xs text-green-700">Zatwierdź</button><button onClick={() => onSettle?.(row.id, 'reject')} className="rounded bg-red-100 px-2 py-1 text-xs text-red-700">Odrzuć</button></>}<button onClick={() => onSettle?.(row.id, 'cancel')} className="rounded border px-2 py-1 text-xs">Anuluj</button></div>}</div>; })}</div>}</section>;
 }
-
-export default RewardRedemptionHistory;

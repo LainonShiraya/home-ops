@@ -1,134 +1,55 @@
-import { useState, type ReactNode } from "react";
+import { useAuth } from '@clerk/react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { apiRequest } from '../../api/apiClient';
+import type { Task, TaskInput } from '../../types/task';
+import { getTaskPoints } from '../../utils/taskUtils';
+import { useHouseholds } from '../HouseholdContext/useHouseholds';
+import { useNotifications } from '../NotificationContext/useNotifications';
+import { TaskContext } from './TaskContext';
 
-import { tasks as initialTasks } from "../../data/tasks";
-import type { Task, TaskInput } from "../../types/task";
-import { getTaskPoints, toggleTask } from "../../utils/taskUtils";
+type ApiTask = Omit<Task, 'status' | 'priority' | 'repetition'> & { status: string; priority: string; repetition: string };
+const mapTask = (task: ApiTask): Task => ({ ...task, status: task.status.toLowerCase().replace('_', '-') as Task['status'], priority: task.priority.toLowerCase() as Task['priority'], repetition: task.repetition.toLowerCase() as Task['repetition'] });
+const toApiInput = (input: TaskInput) => ({ ...input, priority: input.priority.toUpperCase(), repetition: input.repetition.toUpperCase() });
 
-import { useHouseholds } from "../HouseholdContext/useHouseholds";
-import { TaskContext } from "./TaskContext";
-import { useNotifications } from "../NotificationContext/useNotifications";
-
-type TaskProviderProps = {
-  children: ReactNode;
-};
-
-export function TaskProvider({ children }: TaskProviderProps) {
-  const { activeHousehold, addPoints } = useHouseholds();
+export function TaskProvider({ children }: { children: ReactNode }) {
+  const { getToken } = useAuth();
+  const { activeHousehold, currentUserId, refreshPoints } = useHouseholds();
   const { addNotification } = useNotifications();
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const currentUserId = "user-1";
-
-  const createTask = (input: TaskInput) => {
-    if (!activeHousehold) {
-      return;
+  const [taskState, setTaskState] = useState<{ householdId: string; rows: Task[] }>();
+  const tasks = useMemo(() => taskState && taskState.householdId === activeHousehold?.id ? taskState.rows : [], [activeHousehold?.id, taskState]);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const householdId = activeHousehold?.id;
+    if (!householdId) return;
+    let active = true;
+    void apiRequest<ApiTask[]>(getToken, `/tasks?householdId=${encodeURIComponent(householdId)}`)
+      .then((rows) => { if (active) setTaskState({ householdId, rows: rows.map(mapTask) }); })
+      .catch(() => { if (active) setTaskState({ householdId, rows: [] }); });
+    return () => { active = false; };
+  }, [activeHousehold?.id, getToken, reload]);
+  const createTask = useCallback(async (input: TaskInput) => {
+    if (!activeHousehold) return;
+    await apiRequest(getToken, '/tasks', { method: 'POST', body: JSON.stringify({ ...toApiInput(input), pointsAwarded: getTaskPoints(input.priority), householdId: activeHousehold.id, dueDate: new Date(`${input.dueDate}T12:00:00`).toISOString() }) });
+    setReload((value) => value + 1);
+  }, [activeHousehold, getToken]);
+  const updateTask = useCallback(async (taskId: string, input: TaskInput) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: JSON.stringify({ ...toApiInput(input), pointsAwarded: getTaskPoints(input.priority), dueDate: new Date(`${input.dueDate}T12:00:00`).toISOString() }) });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  const deleteTask = useCallback(async (taskId: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  const toggleTaskStatus = useCallback(async (taskId: string) => {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    const next = task.status === 'completed' ? 'reopen' : 'complete';
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/${next}`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } });
+    setReload((value) => value + 1);
+    await refreshPoints();
+    if (next === 'complete' && task.createdBy !== currentUserId) {
+      addNotification({ householdId: task.householdId, userId: task.createdBy, type: 'task-completed', title: 'Zadanie ukończone', message: `Ukończono „${task.title}”.` });
     }
-
-    const newTask: Task = {
-      createdBy: "user-1",
-      id: Date.now().toString(),
-      householdId: activeHousehold.id,
-      pointsAwarded: 0,
-      ...input,
-      status: "todo",
-    };
-
-    setTasks((prev) => [newTask, ...prev]);
-  };
-
-  const updateTask = (taskId: string, input: TaskInput) => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              ...input,
-            }
-          : task,
-      ),
-    );
-  };
-
-  const deleteTask = (taskId: string) => {
-    setTasks((prev) => prev.filter((task) => task.id !== taskId));
-  };
-
-  const toggleTaskStatus = (taskId: string) => {
-    const task = tasks.find((task) => task.id === taskId);
-
-    if (!task || task.assigneeId !== currentUserId) {
-      return;
-    }
-
-    const updatedTask = toggleTask(task);
-
-    if (task.status !== "completed" && updatedTask.status === "completed") {
-      const points = getTaskPoints(task.priority);
-
-      addPoints(task.assigneeId, points);
-
-      if (task.createdBy !== task.assigneeId) {
-        addNotification({
-          householdId: task.householdId,
-          userId: task.createdBy,
-          type: "task-completed",
-          title: "Zadanie ukończone",
-          message: `Ukończono „${task.title}”.`,
-        });
-      }
-
-      setTasks((prev) =>
-        prev.map((currentTask) =>
-          currentTask.id === taskId
-            ? {
-                ...updatedTask,
-                pointsAwarded: points,
-                pointsAwardedTo: task.assigneeId,
-              }
-            : currentTask,
-        ),
-      );
-
-      return;
-    }
-
-    if (task.status === "completed" && updatedTask.status !== "completed") {
-      if (task.pointsAwarded > 0 && task.pointsAwardedTo) {
-        addPoints(task.pointsAwardedTo, -task.pointsAwarded);
-      }
-
-      setTasks((prev) =>
-        prev.map((currentTask) =>
-          currentTask.id === taskId
-            ? {
-                ...updatedTask,
-                pointsAwarded: 0,
-                pointsAwardedTo: undefined,
-              }
-            : currentTask,
-        ),
-      );
-
-      return;
-    }
-
-    setTasks((prev) =>
-      prev.map((currentTask) =>
-        currentTask.id === taskId ? updatedTask : currentTask,
-      ),
-    );
-  };
-
-  return (
-    <TaskContext.Provider
-      value={{
-        tasks,
-        createTask,
-        updateTask,
-        deleteTask,
-        toggleTaskStatus,
-      }}
-    >
-      {children}
-    </TaskContext.Provider>
-  );
+  }, [addNotification, currentUserId, getToken, refreshPoints, tasks]);
+  return <TaskContext.Provider value={{ tasks, createTask, updateTask, deleteTask, toggleTaskStatus }}>{children}</TaskContext.Provider>;
 }

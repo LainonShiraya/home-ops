@@ -4,10 +4,14 @@ export const householdMembers: HouseholdMember[] = [
   {
     id: "user-1",
     name: "Konrad",
+    email: "konrad@example.test",
+    role: "owner",
   },
   {
     id: "user-2",
     name: "Anna",
+    email: "anna@example.test",
+    role: "member",
   },
 ];
 

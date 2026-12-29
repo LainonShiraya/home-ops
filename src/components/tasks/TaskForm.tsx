@@ -52,7 +52,7 @@ function SubmitButton({ isEditButton }: { isEditButton: boolean }) {
 }
 
 function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
-  const { members } = useHouseholds();
+  const { members, currentUserId } = useHouseholds();
 
   const [priority, setPriority] = useState<TaskPriority>(
     initialValues?.priority ?? "medium",
@@ -85,7 +85,7 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         category: String(formData.get("category") ?? "Dom"),
         priority,
         dueDate,
-        assigneeId: String(formData.get("assigneeId") ?? "user-1"),
+        assigneeId: String(formData.get("assigneeId") ?? currentUserId ?? ""),
         repetition: formData.get("repetition") as TaskRepetition,
       };
 
@@ -220,7 +220,7 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         <select
           id="assigneeId"
           name="assigneeId"
-          defaultValue={initialValues?.assigneeId ?? "user-1"}
+          defaultValue={initialValues?.assigneeId ?? currentUserId ?? ""}
           className="
             w-full rounded-xl border border-slate-200
             bg-white px-4 py-3 text-sm

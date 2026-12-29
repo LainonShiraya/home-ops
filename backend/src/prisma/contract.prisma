@@ -32,6 +32,13 @@ enum RewardRedemptionStatus {
   CANCELLED
 }
 
+enum HouseholdInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
 enum TaskStatus {
   TODO
   IN_PROGRESS
@@ -53,6 +60,7 @@ enum TaskRepetition {
 
 model User {
   id        String   @id
+  clerkId   String?  @unique
   email     String   @unique
   name      String?
   username  String?
@@ -70,6 +78,9 @@ model User {
   createdRewards Reward[] @relation("RewardCreatorUser")
   rewardRedemptions RewardRedemption[] @relation("RedemptionRequester")
   processedRedemptions RewardRedemption[] @relation("RedemptionProcessor")
+  settings UserSettings?
+  createdInvitations HouseholdInvitation[] @relation("HouseholdInvitationCreator")
+  acceptedInvitations HouseholdInvitation[] @relation("HouseholdInvitationAcceptor")
 }
 
 model Household {
@@ -84,6 +95,7 @@ model Household {
   points  HouseholdPoints[]
   transactions PointsTransaction[]
   rewardRedemptions RewardRedemption[] @relation("RewardRedemptionHousehold")
+  invitations HouseholdInvitation[]
 }
 
 model HouseholdMember {
@@ -271,6 +283,40 @@ model RewardRedemption {
   @@index([householdId, requestedBy, status])
   @@check(expression: sql`"costSnapshot" >= 0`, name: "RewardRedemption_cost_nonnegative")
   @@check(expression: sql`("status" = 'PENDING' AND "processedBy" IS NULL AND "processedAt" IS NULL) OR ("status" <> 'PENDING' AND "processedBy" IS NOT NULL AND "processedAt" IS NOT NULL)`, name: "RewardRedemption_processed_fields_consistent")
+}
+
+model HouseholdInvitation {
+  id            String @id
+  householdId   String
+  email         String
+  tokenHash     String @unique
+  status        HouseholdInvitationStatus @default(PENDING)
+  createdById   String
+  createdAt     TimestamptzString @default(now())
+  expiresAt     TimestamptzString
+  acceptedAt    TimestamptzString?
+  acceptedById  String?
+  revokedAt     TimestamptzString?
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  creator User @relation("HouseholdInvitationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  acceptor User? @relation("HouseholdInvitationAcceptor", fields: [acceptedById], references: [id], onDelete: Restrict)
+
+  @@index([householdId, email, status])
+  @@index([householdId, status, expiresAt])
+  @@index([householdId, email], unique: true, where: sql`"status" = 'PENDING'`, name: "HouseholdInvitation_one_pending_email")
+  @@check(expression: sql`"expiresAt" > "createdAt"`, name: "HouseholdInvitation_expiry_after_creation")
+  @@check(expression: sql`("status" = 'PENDING' AND "acceptedAt" IS NULL AND "acceptedById" IS NULL AND "revokedAt" IS NULL) OR ("status" = 'ACCEPTED' AND "acceptedAt" IS NOT NULL AND "acceptedById" IS NOT NULL AND "revokedAt" IS NULL) OR ("status" = 'REVOKED' AND "acceptedAt" IS NULL AND "acceptedById" IS NULL AND "revokedAt" IS NOT NULL) OR ("status" = 'EXPIRED' AND "acceptedAt" IS NULL AND "acceptedById" IS NULL AND "revokedAt" IS NULL)`, name: "HouseholdInvitation_state_consistent")
+}
+
+model UserSettings {
+  id                 String @id
+  userId             String @unique
+  notificationsMuted Boolean @default(false)
+  createdAt          TimestamptzString @default(now())
+  updatedAt          DateTime(as: string) @default(now()) @onUpdate(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
 model HouseholdPoints {

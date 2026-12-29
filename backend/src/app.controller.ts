@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service.js';
+import { Public } from './auth/public.decorator.js';
 
 @Controller()
 export class AppController {
@@ -11,10 +12,8 @@ export class AppController {
   }
   
   @Get('health')
-getHealth() {
-  return {
-    status: 'ok',
-    service: 'home-ops-api',
-  };
-}
+  @Public()
+  getHealth() {
+    return { status: 'ok', service: 'home-ops-api' };
+  }
 }

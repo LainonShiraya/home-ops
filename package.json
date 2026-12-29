@@ -5,11 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:stack": "node scripts/dev.mjs",
+    "dev:stack:lan": "node scripts/dev.mjs --lan",
+    "test:lan": "node --test scripts/lan-config.test.mjs",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint src vite.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@clerk/localizations": "4.29.6",
+    "@clerk/react": "6.22.1",
     "@tailwindcss/vite": "^4.3.3",
     "lucide-react": "^1.38.0",
     "react": "^19.2.8",

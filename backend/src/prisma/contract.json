@@ -8,6 +8,10 @@
       "model": "Household",
       "namespace": "public"
     },
+    "HouseholdInvitation": {
+      "model": "HouseholdInvitation",
+      "namespace": "public"
+    },
     "HouseholdMember": {
       "model": "HouseholdMember",
       "namespace": "public"
@@ -39,12 +43,37 @@
     "User": {
       "model": "User",
       "namespace": "public"
+    },
+    "UserSettings": {
+      "model": "UserSettings",
+      "namespace": "public"
     }
   },
   "domain": {
     "namespaces": {
       "public": {
         "enum": {
+          "HouseholdInvitationStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PENDING",
+                "value": "PENDING"
+              },
+              {
+                "name": "ACCEPTED",
+                "value": "ACCEPTED"
+              },
+              {
+                "name": "REVOKED",
+                "value": "REVOKED"
+              },
+              {
+                "name": "EXPIRED",
+                "value": "EXPIRED"
+              }
+            ]
+          },
           "HouseholdRole": {
             "codecId": "pg/text@1",
             "members": [
@@ -214,6 +243,21 @@
               }
             },
             "relations": {
+              "invitations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdInvitation",
+                  "namespace": "public"
+                }
+              },
               "members": {
                 "cardinality": "1:N",
                 "on": {
@@ -322,6 +366,182 @@
               },
               "namespaceId": "public",
               "table": "Household"
+            }
+          },
+          "HouseholdInvitation": {
+            "fields": {
+              "acceptedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "acceptedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "email": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revokedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "HouseholdInvitationStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "tokenHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "acceptor": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "acceptedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "creator": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "createdById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "household": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Household",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "acceptedAt": {
+                  "column": "acceptedAt"
+                },
+                "acceptedById": {
+                  "column": "acceptedById"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "email": {
+                  "column": "email"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "revokedAt": {
+                  "column": "revokedAt"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "tokenHash": {
+                  "column": "tokenHash"
+                }
+              },
+              "namespaceId": "public",
+              "table": "HouseholdInvitation"
             }
           },
           "HouseholdMember": {
@@ -1905,6 +2125,13 @@
           },
           "User": {
             "fields": {
+              "clerkId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1949,6 +2176,21 @@
               }
             },
             "relations": {
+              "acceptedInvitations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "acceptedById"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdInvitation",
+                  "namespace": "public"
+                }
+              },
               "assignedTasks": {
                 "cardinality": "1:N",
                 "on": {
@@ -1991,6 +2233,21 @@
                 },
                 "to": {
                   "model": "TaskCompletion",
+                  "namespace": "public"
+                }
+              },
+              "createdInvitations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "createdById"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdInvitation",
                   "namespace": "public"
                 }
               },
@@ -2113,10 +2370,29 @@
                   "model": "RewardRedemption",
                   "namespace": "public"
                 }
+              },
+              "settings": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "UserSettings",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
               "fields": {
+                "clerkId": {
+                  "column": "clerkId"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -2138,6 +2414,84 @@
               },
               "namespaceId": "public",
               "table": "User"
+            }
+          },
+          "UserSettings": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "notificationsMuted": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "notificationsMuted": {
+                  "column": "notificationsMuted"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "UserSettings"
             }
           }
         }
@@ -2184,6 +2538,226 @@
                 ]
               },
               "uniques": []
+            },
+            "HouseholdInvitation": {
+              "checks": [
+                {
+                  "expression": "\"expiresAt\" > \"createdAt\"",
+                  "name": "HouseholdInvitation_expiry_after_creation_ba6ba4ee",
+                  "prefix": "HouseholdInvitation_expiry_after_creation"
+                },
+                {
+                  "expression": "(\"status\" = 'PENDING' AND \"acceptedAt\" IS NULL AND \"acceptedById\" IS NULL AND \"revokedAt\" IS NULL) OR (\"status\" = 'ACCEPTED' AND \"acceptedAt\" IS NOT NULL AND \"acceptedById\" IS NOT NULL AND \"revokedAt\" IS NULL) OR (\"status\" = 'REVOKED' AND \"acceptedAt\" IS NULL AND \"acceptedById\" IS NULL AND \"revokedAt\" IS NOT NULL) OR (\"status\" = 'EXPIRED' AND \"acceptedAt\" IS NULL AND \"acceptedById\" IS NULL AND \"revokedAt\" IS NULL)",
+                  "name": "HouseholdInvitation_state_consistent_7ea1b54c",
+                  "prefix": "HouseholdInvitation_state_consistent"
+                },
+                {
+                  "expression": "\"status\" IN ('PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED')",
+                  "name": "HouseholdInvitation_status_check_c603248a",
+                  "prefix": "HouseholdInvitation_status_check"
+                }
+              ],
+              "columns": {
+                "acceptedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
+                "acceptedById": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "createdById": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "revokedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "PENDING"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "HouseholdInvitationStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "tokenHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "HouseholdInvitation_acceptedById_idx_718fa3c6"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "acceptedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdInvitation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "HouseholdInvitation_createdById_idx_8bf640ed"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "createdById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdInvitation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "HouseholdInvitation_householdId_idx_fb33d798"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdInvitation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Household"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "acceptedById"
+                  ],
+                  "name": "HouseholdInvitation_acceptedById_idx_718fa3c6",
+                  "prefix": "HouseholdInvitation_acceptedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdById"
+                  ],
+                  "name": "HouseholdInvitation_createdById_idx_8bf640ed",
+                  "prefix": "HouseholdInvitation_createdById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "email",
+                    "status"
+                  ],
+                  "name": "HouseholdInvitation_householdId_email_status_idx_50b812d3",
+                  "prefix": "HouseholdInvitation_householdId_email_status_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId"
+                  ],
+                  "name": "HouseholdInvitation_householdId_idx_fb33d798",
+                  "prefix": "HouseholdInvitation_householdId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "status",
+                    "expiresAt"
+                  ],
+                  "name": "HouseholdInvitation_householdId_status_expiresAt_idx_1a7ccb8f",
+                  "prefix": "HouseholdInvitation_householdId_status_expiresAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "email"
+                  ],
+                  "name": "HouseholdInvitation_one_pending_email_ee7067c4",
+                  "prefix": "HouseholdInvitation_one_pending_email",
+                  "unique": true,
+                  "where": "\"status\" = 'PENDING'"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "tokenHash"
+                  ]
+                }
+              ]
             },
             "HouseholdMember": {
               "checks": [
@@ -3891,6 +4465,11 @@
             },
             "User": {
               "columns": {
+                "clerkId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-string@1",
                   "dataType": "pg/timestamptz",
@@ -3936,13 +4515,105 @@
               "uniques": [
                 {
                   "columns": [
+                    "clerkId"
+                  ]
+                },
+                {
+                  "columns": [
                     "email"
+                  ]
+                }
+              ]
+            },
+            "UserSettings": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "notificationsMuted": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "unique": [
+                      "userId"
+                    ]
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "UserSettings"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "userId"
                   ]
                 }
               ]
             }
           },
           "valueSet": {
+            "HouseholdInvitationStatus": {
+              "kind": "valueSet",
+              "values": [
+                "PENDING",
+                "ACCEPTED",
+                "REVOKED",
+                "EXPIRED"
+              ]
+            },
             "HouseholdRole": {
               "kind": "valueSet",
               "values": [
@@ -4009,10 +4680,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5aab00173af2e30483f7ce90e06260583395cac3dc78f6dcccac70638b055f40"
+    "storageHash": "1a437fbe7f7c4e4d301f3696b0559008aa6de1668c20ef893a5ae679224db1ce"
   },
   "execution": {
-    "executionHash": "b20af5f1315aed8487bdc75829eb66fa3ce89ad446d0ff9b4fb967b68c5aceff",
+    "executionHash": "c15e5492d7f3bb61d9773d3e17d8aa98e1ffb8e391a49a2e7bdc8bc44d5c9884",
     "mutations": {
       "defaults": [
         {
@@ -4052,6 +4723,17 @@
           },
           "ref": {
             "entry": "User",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onUpdate": {
+            "id": "timestamptzStringNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "UserSettings",
             "field": "updatedAt",
             "namespace": "public"
           }

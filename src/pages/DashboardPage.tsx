@@ -12,7 +12,7 @@ import HouseholdEmptyState from "../components/household/HouseholdEmptyState";
 import { useTasks } from "../context/TaskContext/useTasks";
 
 function DashboardPage() {
-  const { activeHousehold } = useHouseholds();
+  const { activeHousehold, currentUserId } = useHouseholds();
   const [activeFilter, setActiveFilter] = useState<TaskFilter>("mine");
   const { isTaskModalOpen, openTaskModal, closeTaskModal } = useTaskUI();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -23,7 +23,7 @@ function DashboardPage() {
     (task) => task.householdId === activeHousehold?.id,
   );
 
-  const myTasks = householdTasks.filter((task) => task.assigneeId === "user-1");
+  const myTasks = householdTasks.filter((task) => task.assigneeId === currentUserId);
 
   const completedTasks = householdTasks.filter(
     (task) => task.status === "completed",
@@ -33,7 +33,7 @@ function DashboardPage() {
     householdTasks.filter((task) => {
       switch (activeFilter) {
         case "mine":
-          return task.assigneeId === "user-1";
+          return task.assigneeId === currentUserId;
         case "completed":
           return task.status === "completed";
         default:

@@ -1,6 +1,8 @@
-﻿# HomeOps backend
+# HomeOps backend
 
 NestJS API for HomeOps. The backend uses Prisma ORM 8.0.1 with the PostgreSQL contract-based client. The PostgreSQL library and its Prisma platform packages are pinned together in `package.json` and `package-lock.json`.
+
+For complete first-run Clerk, PostgreSQL, and frontend instructions, see [../LOCAL_DEVELOPMENT.md](../LOCAL_DEVELOPMENT.md).
 
 ## Requirements
 
@@ -18,7 +20,7 @@ npm ci
 
 ## Start a fresh local PostgreSQL database
 
-The optional Compose service uses PostgreSQL 16, binds only to localhost port 55432, and persists data in the `homeops-postgres-data` volume.
+The optional Compose service uses PostgreSQL 16, binds only to localhost port 15432, and persists data in the `homeops-postgres-data` volume.
 
 ```powershell
 docker compose up -d postgres
@@ -27,7 +29,7 @@ docker compose up -d postgres
 For this local service, use:
 
 ```text
-postgresql://homeops:homeops_dev_only@127.0.0.1:55432/homeops_dev
+postgresql://homeops:homeops_dev_only@127.0.0.1:15432/homeops_dev
 ```
 
 Copy `.env.example` to `.env` and set `DATABASE_URL` to that local URL before starting the API. Do not use the development credentials in a shared or production environment. Stop the container with `docker compose stop`; do not use `down -v` unless you intend to delete the local database volume.
@@ -53,13 +55,13 @@ npm run migration:check
 The plan is an offline file operation. Review `migration.ts`, `ops.json`, and `migration.json` under `migrations-v8/app/`. A planned migration is applied only to an explicitly chosen database. For the local Compose database:
 
 ```powershell
-$env:DATABASE_URL = "postgresql://homeops:homeops_dev_only@127.0.0.1:55432/homeops_dev"
+$env:DATABASE_URL = "postgresql://homeops:homeops_dev_only@127.0.0.1:15432/homeops_dev"
 npm run db:migrate -- --db $env:DATABASE_URL
 ```
 
 For a different environment, pass its connection explicitly with `--db`; never rely on an unknown `.env` value for migration commands. Production deployments should apply committed migrations to a named production ref from CI after backup and review. Do not use `db init`, `db update`, or `db sign` as a substitute for reviewing a migration.
 
-To inspect a database’s migration state, provide its connection explicitly:
+To inspect a database migration state, provide its connection explicitly:
 
 ```powershell
 npm run migration:status -- --db $env:DATABASE_URL
@@ -80,17 +82,46 @@ npm run start:dev
 
 The API listens on port 3000 by default.
 
+## Authentication and local setup
+
+Copy the root `.env.example` to `.env` for Vite and `backend/.env.example` to `backend/.env` for the API. Use your own Clerk development instance values. The backend requires `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, the exact `CLERK_ISSUER` shown for that instance, and a comma-separated `CLERK_AUTHORIZED_PARTIES` list containing the frontend origins. `FRONTEND_ORIGIN` is the single origin used to construct invitation links; `FRONTEND_ORIGINS` is the CORS allowlist. Do not commit populated env files or share secret keys.
+
+In Clerk, enable email sign-in and Google as a social connection. Configure Google OAuth credentials in the Clerk Dashboard for the development instance; use a separate live Clerk instance and production Google OAuth credentials for production. The SPA uses Clerk's hosted React sign-in/sign-up components and obtains session tokens for API requests. The Nest global guard verifies tokens with Clerk and only `/health` is public. Production must set all backend and frontend environment variables to matching HTTPS origins.
+
+To start a new local database, start the documented Compose PostgreSQL service, copy `backend/.env.example`, and use the exact local Compose URL in `DATABASE_URL`. Apply committed migrations with `npm run db:migrate -- --db $env:DATABASE_URL` from `backend/`. This command is intended for that explicitly selected local database. Never point it at an unknown database. Start the frontend from the repository root with `npm run dev`; set `VITE_CLERK_PUBLISHABLE_KEY` and `VITE_API_URL` in the root environment.
+
+The authenticated routes added in this phase are:
+
+| Method | Route | Access |
+| --- | --- | --- |
+| `GET` | `/auth/me` | Any signed-in user; synchronizes the verified Clerk profile |
+| `PATCH` | `/auth/settings` | Own notification mute setting |
+| `GET` / `POST` | `/households` | List memberships / create a household and OWNER atomically |
+| `GET` | `/households/:householdId` | Active household member |
+| `GET` | `/households/:householdId/members` | Active household member |
+| `POST` | `/households/:householdId/invitations` | Owner creates one-time invite link |
+| `DELETE` | `/households/:householdId/invitations/:invitationId` | Owner revokes a pending invite |
+| `PATCH` | `/households/:householdId/members/:userId/role` | Owner promotes/demotes an active member |
+| `DELETE` | `/households/:householdId/members/:userId` | Owner removes an active member |
+| `POST` | `/invitations/accept` | Signed-in user with matching verified email |
+
+Owners create invitations with `POST /households/:householdId/invitations`; the API returns the link once and stores only a token hash. The owner shares that link out of band. Acceptance requires a verified signed-in Clerk email that matches the invitation. There is no email delivery service in this phase.
+
+Task completion/reopen and reward redemption use the existing server endpoints and `Idempotency-Key` UUIDs. The frontend refreshes balance from `/households/:householdId/points/me`; it does not calculate or persist points locally. Reward redemption can be approved/rejected by an owner/admin, or cancelled by its requester; rejection/cancellation refunds the snapshotted cost atomically.
+
+`npm run test:db` accepts only `PHASE1B1_TEST_DATABASE_URL` pointed at a disposable loopback PostgreSQL database whose name begins `homeops_phase1b1_`. Run the migration workflow suite separately with `npm run test:migrations`; it creates its own uniquely named Docker container and disposable databases. Neither suite reads `backend/.env`.
+
 ## Household membership integrity
 
 The membership row is retained when a person leaves or is removed. `status` records the current lifecycle state; rejoining reactivates the existing `(householdId, userId)` row. `joinedAt` is nullable so migration does not invent a historical join time for rows created before this field existed. New membership flows must set it.
 
-The database's partial unique index prevents more than one `OWNER` with `ACTIVE` status per household, and a check prevents an owner row from being changed to another status. These constraints do not ensure that a household has at least one active owner. The application must create a household and its owner membership together and transfer ownership in a serialized transaction. Household services and authentication are not implemented yet, so the exact-one-owner invariant is not currently guaranteed by an application write path.
+The database's partial unique index prevents more than one `OWNER` with `ACTIVE` status per household, and a check prevents an owner row from being changed to another status. Household creation creates its owner membership in the same transaction. Ownership transfer is intentionally not exposed yet.
 
 Composite foreign keys require task creators, task assignees, task point recipients, reward creators, reward redemption requesters/processors, and point-account users to have a membership row in the same household. They do not prove that the membership is currently `ACTIVE` and do not provide authorization. Services verify active membership and role for every operation. Household owner transfers still need to be serialized by the future membership service.
 
 The Phase 1B.1 migration only adds lifecycle columns, indexes, checks, and foreign keys. It does not repair or delete records. PostgreSQL rejects the migration if existing rows violate the owner uniqueness or household membership constraints; inspect and resolve such rows explicitly before retrying. Do not apply it to a database whose contents have not been verified.
 
-The PostgreSQL integration tests require an explicitly set `PHASE1B1_TEST_DATABASE_URL`. This name is retained for compatibility with the Phase 1B.1 suite; it must point only to a disposable, loopback database whose name begins with `homeops_phase1b1_`. Run the Phase 1A, 1B.1, 1B.2, and 1B.3 migrations on that database before `test:db`. The config assigns this validated URL to the Prisma runtime directly, so tests do not fall back to the application database URL.
+The PostgreSQL integration tests require an explicitly set `PHASE1B1_TEST_DATABASE_URL`. This name is retained for compatibility with the Phase 1B.1 suite; it must point only to a disposable, loopback database whose name begins with `homeops_phase1b1_`. Run the Phase 1A, 1B.1, 1B.2, 1B.3, and 1C migrations on that database before `test:db`. The config assigns this validated URL to the Prisma runtime directly, so tests do not fall back to the application database URL.
 
 ```powershell
 $env:PHASE1B1_TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:<port>/homeops_phase1b1_integrity"
@@ -105,7 +136,7 @@ npm run test:migrations
 
 ## Task completion and points
 
-The task and points API is household scoped. Task creation uses the authenticated actor as `createdBy`; clients cannot submit a creator identity. Configure an award with the optional `pointsAwarded` field (zero by default). Unless `pointsAwardedTo` is set, the assigned member receives the points. Every task request requires a trusted actor attached as `request.user.id` by an authentication guard or middleware. Authentication is not implemented yet, so the task and points routes return `401` until a real authentication integration supplies that context. They never accept an actor ID from a body, query, or header.
+The task and points API is household scoped. Task creation uses the authenticated actor as `createdBy`; clients cannot submit a creator identity. Configure an award with the optional `pointsAwarded` field (zero by default). Unless `pointsAwardedTo` is set, the assigned member receives the points. Every protected request requires a verified Clerk session; the global guard maps its Clerk subject to the internal `User.id` and attaches that trusted ID as `request.user.id`. Actor IDs are never accepted from a body, query, or header.
 
 Available routes:
 
@@ -148,4 +179,4 @@ POST /tasks/6d7f0b37-a678-43b4-9cb6-d3ddf31ec7cc/complete
 Idempotency-Key: 41bad978-3dc9-4c85-9157-42d1de310c3b
 ```
 
-The household points and rewards workflow tests require the same isolated disposable PostgreSQL setup as `test:db`; the migration workflow suite also verifies a fresh Phase 1A → 1B.1 → 1B.2 → 1B.3 initialization and preservation of existing task-ledger rows.
+The household points, reward, and invitation workflow tests require the same isolated disposable PostgreSQL setup as `test:db`; the migration workflow suite verifies fresh Phase 1A -> 1B.1 -> 1B.2 -> 1B.3 -> 1C initialization and preservation of existing task-ledger rows.

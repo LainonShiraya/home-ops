@@ -14,9 +14,8 @@ type TaskCardProps = {
 function TaskCard({ task, onToggle, onEdit, onDelete }: TaskCardProps) {
   const isCompleted = task.status === "completed";
   const formattedDueDate = formatDate(task.dueDate);
-  const { members } = useHouseholds();
+  const { members, currentUserId } = useHouseholds();
   const assignee = members.find((member) => member.id === task.assigneeId);
-  const currentUserId = "user-1";
   const canComplete = task.assigneeId === currentUserId;
 
   return (

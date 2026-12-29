@@ -5,10 +5,10 @@ import type { Task, TaskInput } from "../../types/task";
 export type TaskContextValue = {
   tasks: Task[];
 
-  createTask: (input: TaskInput) => void;
-  updateTask: (taskId: string, input: TaskInput) => void;
-  deleteTask: (taskId: string) => void;
-  toggleTaskStatus: (taskId: string) => void;
+  createTask: (input: TaskInput) => Promise<void>;
+  updateTask: (taskId: string, input: TaskInput) => Promise<void>;
+  deleteTask: (taskId: string) => Promise<void>;
+  toggleTaskStatus: (taskId: string) => Promise<void>;
 };
 
 export const TaskContext =

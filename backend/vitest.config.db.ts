@@ -29,6 +29,8 @@ export default defineConfig({
       'db-tests/membership-integrity.test.ts',
       'db-tests/tasks-points.test.ts',
       'db-tests/rewards.test.ts',
+      'db-tests/households.test.ts',
+      'db-tests/auth-identity.test.ts',
     ],
     fileParallelism: false,
   },

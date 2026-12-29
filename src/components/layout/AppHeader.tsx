@@ -1,28 +1,32 @@
-import { UserCircle } from "lucide-react";
-import NotificationBell from "../notifications/NotificationBell";
+import { UserButton } from '@clerk/react';
+import { BellOff } from 'lucide-react';
+import { useHouseholds } from '../../context/HouseholdContext/useHouseholds';
+import NotificationBell from '../notifications/NotificationBell';
 
-function AppHeader() {
+export default function AppHeader() {
+  const { currentUserName, notificationsMuted, setNotificationsMuted } = useHouseholds();
+
   return (
     <header className="flex items-center justify-between px-6 py-5">
       <div>
         <p className="text-sm text-slate-500">Dzień dobry 👋</p>
-
-        <h1 className="mt-1 text-xl font-bold text-slate-900">Konrad</h1>
+        <h1 className="mt-1 text-xl font-bold text-slate-900">
+          {currentUserName ?? 'HomeOps'}
+        </h1>
       </div>
-
       <div className="flex items-center gap-2">
         <NotificationBell />
-
         <button
           type="button"
-          aria-label="Profil użytkownika"
-          className="flex size-10 items-center justify-center rounded-full bg-blue-100 text-blue-600"
+          onClick={() => void setNotificationsMuted(!notificationsMuted)}
+          aria-label={notificationsMuted ? 'Włącz powiadomienia' : 'Wycisz powiadomienia'}
+          title={notificationsMuted ? 'Włącz powiadomienia' : 'Wycisz powiadomienia'}
+          className={`flex size-10 items-center justify-center rounded-full ${notificationsMuted ? 'bg-slate-200 text-slate-600' : 'bg-white text-slate-500'}`}
         >
-          <UserCircle size={22} />
+          <BellOff size={19} />
         </button>
+        <UserButton />
       </div>
     </header>
   );
 }
-
-export default AppHeader;
