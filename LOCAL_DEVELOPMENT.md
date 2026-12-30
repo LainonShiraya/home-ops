@@ -38,6 +38,7 @@ CLERK_PUBLISHABLE_KEY=pk_test_...        # same development publishable key
 CLERK_SECRET_KEY=sk_test_...             # keep private; backend only
 CLERK_ISSUER=https://your-instance.clerk.accounts.dev
 CLERK_AUTHORIZED_PARTIES=http://localhost:5173
+CLERK_BOOTSTRAP_EMAILS=owner@example.com
 FRONTEND_ORIGIN=http://localhost:5173
 FRONTEND_ORIGINS=http://localhost:5173
 PORT=3000
@@ -45,7 +46,7 @@ PORT=3000
 
 `FRONTEND_ORIGINS` controls Nest CORS, while `CLERK_AUTHORIZED_PARTIES` is passed to Clerk's backend token verification. The React app mounts Clerk sign-in at `/sign-in` and sign-up at `/sign-up`; redirects return to the requested same-origin app path. The provider explicitly allows `http://localhost:5173`. If you use Clerk Account Portal invitation links, set its sign-in and sign-up fallback redirect URLs to `http://localhost:5173/tasks` in **Account Portal → Redirects**.
 
-**Important distinction:** Invite-only controls accounts allowed into the Clerk application. HomeOps household invitations are separate, hashed, one-time tokens. For this two-account test, first invite both accounts in Clerk, then have account one create a household and send account two a HomeOps invitation from **Household**. HomeOps does not currently create Clerk invitations or send household invitation email.
+**Important distinction:** Invite-only controls accounts allowed into the Clerk application. HomeOps household invitations are separate, hashed, one-time tokens. A new local HomeOps identity must either match an unexpired HomeOps household invitation or an explicit `CLERK_BOOTSTRAP_EMAILS` entry. The bootstrap list is for initial setup only: put the verified email of the first owner there, let that account sign in and create a household, then remove the email from `backend/.env`. The owner can then send account two a HomeOps invitation from **Household**. Keep Clerk's Invite-only mode enabled as a separate access control. HomeOps does not create Clerk invitations or send household invitation email. Existing legacy HomeOps users can link their verified matching Clerk email.
 
 ## 3. Start local PostgreSQL and apply migrations
 

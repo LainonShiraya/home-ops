@@ -7,9 +7,17 @@ import { HouseholdsService } from '../src/households/households.service.js';
 const client = new Client({ connectionString: process.env.PHASE1B1_TEST_DATABASE_URL! });
 const prisma = new PrismaService();
 const profileEmail = new Map<string, string>();
-const identities = { syncFromClerk: async (clerkId: string) => ({ email: profileEmail.get(clerkId)! }) };
+const identities = {
+  syncFromClerk: async (clerkId: string) => ({ email: profileEmail.get(clerkId)! }),
+  isBootstrapAccount: async (userId: string) => {
+    const user = await client.query('SELECT "email" FROM "User" WHERE "id"=$1', [userId]);
+    const allowed = (process.env.CLERK_BOOTSTRAP_EMAILS ?? '').split(',').map((email) => email.trim().toLowerCase());
+    return allowed.includes(String(user.rows[0]?.email ?? '').toLowerCase());
+  },
+};
 const households = new HouseholdsService(prisma, identities as never);
 const originalFrontendOrigin = process.env.FRONTEND_ORIGIN;
+const originalBootstrapEmails = process.env.CLERK_BOOTSTRAP_EMAILS;
 
 type Fixture = { householdId: string; ownerId: string; inviteeId: string; outsiderId: string; ids: string[] };
 async function fixture() {
@@ -35,7 +43,33 @@ async function issue(f: Fixture, email = `${f.inviteeId}@example.test`) {
 
 describe('household invitations on isolated PostgreSQL', () => {
   beforeAll(async () => { process.env.FRONTEND_ORIGIN = 'http://localhost:5173'; await client.connect(); });
-  afterAll(async () => { if (originalFrontendOrigin === undefined) delete process.env.FRONTEND_ORIGIN; else process.env.FRONTEND_ORIGIN = originalFrontendOrigin; await client.end(); await prisma.db.close(); });
+  afterAll(async () => {
+    if (originalFrontendOrigin === undefined) delete process.env.FRONTEND_ORIGIN; else process.env.FRONTEND_ORIGIN = originalFrontendOrigin;
+    if (originalBootstrapEmails === undefined) delete process.env.CLERK_BOOTSTRAP_EMAILS; else process.env.CLERK_BOOTSTRAP_EMAILS = originalBootstrapEmails;
+    await client.end(); await prisma.db.close();
+  });
+
+  it('requires active membership or the explicit bootstrap allowlist to create a household', async () => {
+    const f = await fixture();
+    const previous = process.env.CLERK_BOOTSTRAP_EMAILS;
+    try {
+      await expect(households.create({ name: 'Blocked household' }, f.outsiderId)).rejects.toBeInstanceOf(ForbiddenException);
+      const ownerHousehold = await households.create({ name: 'Owner household' }, f.ownerId);
+      expect(ownerHousehold.role).toBe('OWNER');
+
+      const outsiderEmail = `${f.outsiderId}@example.test`;
+      process.env.CLERK_BOOTSTRAP_EMAILS = outsiderEmail;
+      const bootstrapHousehold = await households.create({ name: 'Bootstrap household' }, f.outsiderId);
+      expect(bootstrapHousehold.role).toBe('OWNER');
+      await client.query('DELETE FROM "HouseholdMember" WHERE "householdId"=$1', [ownerHousehold.id]);
+      await client.query('DELETE FROM "Household" WHERE "id"=$1', [ownerHousehold.id]);
+      await client.query('DELETE FROM "HouseholdMember" WHERE "householdId"=$1', [bootstrapHousehold.id]);
+      await client.query('DELETE FROM "Household" WHERE "id"=$1', [bootstrapHousehold.id]);
+    } finally {
+      if (previous === undefined) delete process.env.CLERK_BOOTSTRAP_EMAILS; else process.env.CLERK_BOOTSTRAP_EMAILS = previous;
+      await cleanup(f);
+    }
+  });
 
   it('accepts a matching email once and makes the invitee an active household member', async () => {
     const f = await fixture(); const clerkId = `clerk_${f.inviteeId}`; profileEmail.set(clerkId, `${f.inviteeId}@example.test`);

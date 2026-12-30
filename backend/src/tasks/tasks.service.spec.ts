@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PointsLedgerService } from '../points/points-ledger.service.js';
@@ -65,5 +65,17 @@ describe('TasksService', () => {
     const isolated = new TasksService(prismaService, { } as PointsLedgerService, { syncHousehold: vi.fn() } as unknown as TaskRecurrenceService, { enqueue: vi.fn() } as unknown as NotificationsService);
 
     await expect(isolated.findAll('home-1', 'outsider')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects oversized assignment lists before starting a database transaction', async () => {
+    const dto = {
+      householdId: 'home-1',
+      title: 'Task',
+      category: 'Home',
+      priority: 'LOW',
+      assigneeIds: Array.from({ length: 51 }, (_, index) => `user-${index}`),
+    } as unknown as import('./dto/create-task.dto.js').CreateTaskDto;
+
+    await expect(service.create(dto, 'user-1')).rejects.toBeInstanceOf(BadRequestException);
   });
 });

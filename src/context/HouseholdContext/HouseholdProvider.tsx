@@ -22,7 +22,14 @@ type CurrentUser = { id: string; email: string; name: string | null; username: s
 const roleFromApi = (role: MembershipResponse['role']): HouseholdMembership['role'] => role.toLowerCase() as HouseholdMembership['role'];
 
 export function HouseholdProvider({ children }: { children: ReactNode }) {
-  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const owner = isLoaded && isSignedIn ? userId ?? null : null;
+  return <HouseholdStateProvider key={owner ?? 'signed-out'} owner={owner}>{children}</HouseholdStateProvider>;
+}
+
+function HouseholdStateProvider({ children, owner }: { children: ReactNode; owner: string | null }) {
+  const { getToken, isLoaded } = useAuth();
+  const isSignedIn = owner !== null;
   const [memberships, setMemberships] = useState<HouseholdMembership[]>([]);
   const [households, setHouseholds] = useState<Household[]>([]);
   const [memberState, setMemberState] = useState<{ householdId: string; rows: HouseholdMember[] }>();

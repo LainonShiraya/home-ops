@@ -18,10 +18,12 @@ import {
 export class UpdateTaskDto {
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   title?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   category?: string;
 
   @IsOptional()
@@ -82,6 +84,7 @@ export class UpdateTaskDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayMaxSize(50)
   @ArrayUnique()
   @IsUUID(undefined, { each: true })
   assigneeIds?: string[];
@@ -89,6 +92,7 @@ export class UpdateTaskDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   pointsAwarded?: number;
 
   @IsOptional()

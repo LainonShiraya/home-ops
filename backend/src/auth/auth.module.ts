@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller.js';
 import { ClerkAuthGuard } from './clerk-auth.guard.js';
 import { CLERK_GATEWAY, ClerkAuthService } from './clerk-auth.service.js';
 import { UserIdentityService } from './user-identity.service.js';
+import { ActorRateLimitGuard } from './actor-rate-limit.guard.js';
 
 @Global()
 @Module({
@@ -24,8 +25,10 @@ import { UserIdentityService } from './user-identity.service.js';
     },
     ClerkAuthService,
     UserIdentityService,
+    ActorRateLimitGuard,
     ClerkAuthGuard,
     { provide: APP_GUARD, useExisting: ClerkAuthGuard },
+    { provide: APP_GUARD, useExisting: ActorRateLimitGuard },
   ],
   exports: [UserIdentityService],
 })

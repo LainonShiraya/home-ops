@@ -22,6 +22,9 @@ export class UserIdentityService {
     }
 
     const profile = await this.clerk.getIdentityProfile(clerkId);
+    if (!profile.emailVerified || !profile.email) {
+      throw new UnauthorizedException('A verified primary Clerk email address is required.');
+    }
     if (profile.emailVerified) {
       const emailMatch = await this.prisma.db.orm.public.User.where({ email: profile.email }).first();
       if (emailMatch) {
@@ -42,6 +45,9 @@ export class UserIdentityService {
         }
         throw new ConflictException('This account was linked while sign-in was completing. Please retry.');
       }
+    }
+    if (!this.isBootstrapEmail(profile.email) && !(await this.hasPendingInvitation(profile.email))) {
+      throw new UnauthorizedException('A valid HomeOps invitation is required to create an account.');
     }
     try {
       return await this.prisma.db.transaction(async (tx) => {
@@ -98,6 +104,11 @@ export class UserIdentityService {
     }
   }
 
+  async isBootstrapAccount(userId: string, orm: typeof this.prisma.db.orm = this.prisma.db.orm) {
+    const user = await orm.public.User.where({ id: userId }).first();
+    return Boolean(user && this.isBootstrapEmail(user.email));
+  }
+
   async getSettings(userId: string) {
     await this.ensureSettings(userId);
     return this.prisma.db.orm.public.UserSettings.where({ userId }).first();
@@ -118,6 +129,22 @@ export class UserIdentityService {
       userId,
       notificationsMuted: false,
     });
+  }
+
+  private isBootstrapEmail(email: string) {
+    const bootstrapEmails = (process.env.CLERK_BOOTSTRAP_EMAILS ?? '')
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean);
+    return bootstrapEmails.includes(email.trim().toLowerCase());
+  }
+
+  private async hasPendingInvitation(email: string) {
+    const invitations = await this.prisma.db.orm.public.HouseholdInvitation
+      .where({ email: email.trim().toLowerCase(), status: 'PENDING' })
+      .all();
+    const now = Date.now();
+    return invitations.some((invitation) => Date.parse(invitation.expiresAt) > now);
   }
 
   private isUniqueViolation(error: unknown) {

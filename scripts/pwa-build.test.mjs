@@ -14,6 +14,7 @@ const styles = await readFile(new URL('../src/index.css', import.meta.url), 'utf
 const appHeader = await readFile(new URL('../src/components/layout/AppHeader.tsx', import.meta.url), 'utf8');
 const appLayout = await readFile(new URL('../src/components/layout/AppLayout.tsx', import.meta.url), 'utf8');
 const taskCard = await readFile(new URL('../src/components/tasks/TaskCard.tsx', import.meta.url), 'utf8');
+const householdProvider = await readFile(new URL('../src/context/HouseholdContext/HouseholdProvider.tsx', import.meta.url), 'utf8');
 
 test('build emits a standalone HomeOps manifest with valid install icons', async () => {
   assert.equal(manifest.name, 'HomeOps');
@@ -59,6 +60,11 @@ test('real API startup removes only stale MSW registrations before rendering PWA
   assert.match(serviceWorkerCleanup, /mockServiceWorker\.js/);
   assert.match(serviceWorkerCleanup, /registration\.unregister\(\)/);
   assert.ok(serviceWorkerCleanup.lastIndexOf('void removeStaleMockServiceWorker()') < serviceWorkerCleanup.lastIndexOf('renderApplication()'));
+});
+
+test('household state is discarded when the signed-in Clerk account changes', () => {
+  assert.match(householdProvider, /const owner = isLoaded && isSignedIn \? userId \?\? null : null/);
+  assert.match(householdProvider, /HouseholdStateProvider key=\{owner \?\? 'signed-out'\}/);
 });
 
 test('notification panel is viewport-bounded without global horizontal clipping', () => {

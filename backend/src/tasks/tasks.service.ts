@@ -599,6 +599,7 @@ export class TasksService {
   private resolveAssigneeIds(assigneeIds?: string[], legacyAssigneeId?: string): string[] {
     const ids = assigneeIds ?? (legacyAssigneeId ? [legacyAssigneeId] : []);
     if (ids.length === 0) throw new BadRequestException('Assign this task to at least one active household member.');
+    if (ids.length > 50) throw new BadRequestException('A task can have at most 50 assignees.');
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Duplicate task assignments are not allowed.');
     return ids;
   }

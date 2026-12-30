@@ -41,6 +41,13 @@ export class HouseholdsService {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('Household name is required.');
     return this.prisma.db.transaction(async (tx) => {
+      const membership = await tx.orm.public.HouseholdMember
+        .where({ userId: actorId, status: 'ACTIVE' })
+        .forUpdate()
+        .first();
+      if (!membership && !(await this.identities.isBootstrapAccount(actorId, tx.orm))) {
+        throw new ForbiddenException('An active household membership or an approved bootstrap account is required.');
+      }
       const now = new Date().toISOString();
       const household = await tx.orm.public.Household.create({
         id: randomUUID(),

@@ -49,12 +49,19 @@ export class ClerkAuthService {
       .split(',')
       .map((party) => party.trim())
       .filter(Boolean);
+    const audience = (process.env.CLERK_JWT_AUDIENCE ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
     if (!issuer || authorizedParties.length === 0) {
       throw new ServiceUnavailableException('Clerk issuer and authorized parties must be configured.');
     }
 
     try {
-      const state = await client.authenticateRequest(request, { authorizedParties });
+      const state = await client.authenticateRequest(request, {
+        authorizedParties,
+        ...(audience.length > 0 ? { audience } : {}),
+      });
       if (!state.isAuthenticated || state.status !== 'signed-in') {
         throw new UnauthorizedException('The Clerk session token is invalid or expired.');
       }

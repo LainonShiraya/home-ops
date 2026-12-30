@@ -23,10 +23,12 @@ export class CreateTaskDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   title!: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   category!: string;
 
   @IsIn(['LOW', 'MEDIUM', 'HIGH'])
@@ -81,6 +83,7 @@ export class CreateTaskDto {
   @IsOptional()
   @IsArray()
   @ArrayNotEmpty()
+  @ArrayMaxSize(50)
   @ArrayUnique()
   @IsUUID(undefined, { each: true })
   assigneeIds?: string[];
@@ -88,6 +91,7 @@ export class CreateTaskDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   pointsAwarded?: number;
 
   @IsOptional()
