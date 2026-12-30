@@ -86,6 +86,7 @@ model User {
 model Household {
   id        String   @id
   name      String
+  timeZone  String   @default("Europe/Warsaw")
   createdAt TimestamptzString @default(now())
   updatedAt DateTime(as: string) @onCreate(now()) @onUpdate(now())
 
@@ -141,7 +142,9 @@ model Task {
   status          TaskStatus     @default(TODO)
   priority        TaskPriority   @default(MEDIUM)
   repetition      TaskRepetition @default(NONE)
-  dueDate         TimestamptzString
+  createdAt       TimestamptzString?
+  dueDate         Date(as: string)?
+  dueTime         Time(as: string)?
 
   pointsAwarded   Int            @default(0)
   pointsAwardedTo String?

@@ -1,9 +1,9 @@
 import TaskCard from "../components/tasks/TaskCard";
 import TaskFilters, { type TaskFilter } from "../components/tasks/TaskFilters";
 import TaskStats from "../components/tasks/TaskStats";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/apiClient";
-import { sortTasksByPriority } from "../utils/taskUtils";
+import { DEFAULT_HOUSEHOLD_TIME_ZONE, getTaskGroup, sortTasks, taskSortOptions, type TaskSort } from "../utils/taskDeadline";
 import { useTaskUI } from "../context/TaskUIContext/useTaskUI";
 import TaskModal from "../components/tasks/TaskModal";
 import type { TaskInput, Task } from "../types/task";
@@ -11,10 +11,13 @@ import TaskDeleteModal from "../components/tasks/TaskDeleteModal";
 import { useHouseholds } from "../context/HouseholdContext/useHouseholds";
 import HouseholdEmptyState from "../components/household/HouseholdEmptyState";
 import { useTasks } from "../context/TaskContext/useTasks";
+import { ChevronDown } from "lucide-react";
 
 function DashboardPage() {
   const { activeHousehold, currentUserId } = useHouseholds();
   const [activeFilter, setActiveFilter] = useState<TaskFilter>("mine");
+  const [sortOverride, setSortOverride] = useState<{ userId: string; value: TaskSort }>();
+  const [now, setNow] = useState(() => new Date());
   const { isTaskModalOpen, openTaskModal, closeTaskModal } = useTaskUI();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
@@ -22,6 +25,14 @@ function DashboardPage() {
     useTasks();
   const [actionError, setActionError] = useState("");
   const [isDeletingTask, setIsDeletingTask] = useState(false);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const savedSort = currentUserId ? localStorage.getItem(`homeops.task-sort:${currentUserId}`) as TaskSort | null : null;
+  const sortBy = sortOverride && sortOverride.userId === currentUserId
+    ? sortOverride.value
+    : savedSort && taskSortOptions.some((option) => option.value === savedSort) ? savedSort : "due-nearest";
   const householdTasks = tasks.filter(
     (task) => task.householdId === activeHousehold?.id,
   );
@@ -33,7 +44,8 @@ function DashboardPage() {
     (task) => task.status === "completed",
   );
 
-  const filteredTasks = sortTasksByPriority(
+  const timeZone = activeHousehold?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE;
+  const filteredTasks = sortTasks(
     householdTasks.filter((task) => {
       switch (activeFilter) {
         case "mine":
@@ -44,7 +56,19 @@ function DashboardPage() {
           return true;
       }
     }),
+    sortBy,
+    now,
+    timeZone,
   );
+  const groupedTasks = sortBy === "due-nearest"
+    ? [...filteredTasks.reduce((groups, task) => {
+      const label = getTaskGroup(task, now, timeZone);
+      const group = groups.get(label) ?? [];
+      group.push(task);
+      groups.set(label, group);
+      return groups;
+    }, new Map<string, Task[]>())]
+    : [["", filteredTasks] as [string, Task[]]];
 
   const handleCreateTask = async (input: TaskInput) => {
     await createTask(input);
@@ -100,6 +124,19 @@ function DashboardPage() {
         activeFilter={activeFilter}
         onFilterChange={setActiveFilter}
       />
+      <label className="mt-3 mb-4 flex max-w-sm items-center gap-3 text-sm text-slate-600">
+        <span className="shrink-0">Sortuj</span>
+        <span className="relative min-w-0 flex-1">
+          <select aria-label="Sposób sortowania zadań" value={sortBy} onChange={(event) => {
+            const value = event.target.value as TaskSort;
+            setSortOverride({ userId: currentUserId ?? "", value });
+            if (currentUserId) localStorage.setItem(`homeops.task-sort:${currentUserId}`, value);
+          }} className="min-h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-4 pr-10 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+            {taskSortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+        </span>
+      </label>
 
       <TaskStats
         total={householdTasks.length}
@@ -107,17 +144,22 @@ function DashboardPage() {
         completed={completedTasks.length}
       />
       {actionError && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</p>}
-      <section className="mt-6 space-y-3">
-        {filteredTasks.map((task) => (
-          <TaskCard
-            key={task.id}
-            task={task}
-            onToggle={(taskId) => { void handleToggleTask(taskId); }}
-            isPending={pendingTaskIds.includes(task.id)}
-            onEdit={handleEditTask}
-            onDelete={setTaskToDelete}
-          />
-        ))}
+      <section className="mt-6 space-y-4">
+        {groupedTasks.map(([label, groupTasks]) => <div key={label || "all"} className="space-y-3">
+          {label && <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h2>}
+          {groupTasks.map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              now={now}
+              timeZone={timeZone}
+              onToggle={(taskId) => { void handleToggleTask(taskId); }}
+              isPending={pendingTaskIds.includes(task.id)}
+              onEdit={handleEditTask}
+              onDelete={setTaskToDelete}
+            />
+          ))}
+        </div>)}
       </section>
       <TaskModal
         isOpen={isTaskModalOpen}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Client } from 'pg';
 import { PointsLedgerService } from '../src/points/points-ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -321,6 +321,58 @@ describe('task completion and points ledger on PostgreSQL', () => {
         [fixture.taskId, fixture.householdId],
       );
       expect(count.rows[0]).toEqual({ completions: 1, transactions: 0 });
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('creates optional deadlines, adds and removes time independently, and clears the full deadline', async () => {
+    const fixture = await createFixture(0, 0);
+    try {
+      await expect(tasks.create({
+        householdId: fixture.householdId,
+        title: 'Invalid time',
+        category: 'CHORES',
+        priority: 'MEDIUM',
+        repetition: 'NONE',
+        dueDate: null,
+        dueTime: '14:30',
+        assigneeIds: [fixture.userId],
+      }, fixture.userId)).rejects.toBeInstanceOf(BadRequestException);
+      const created = await tasks.create({
+        householdId: fixture.householdId,
+        title: 'Optional deadline',
+        category: 'CHORES',
+        priority: 'MEDIUM',
+        repetition: 'NONE',
+        dueDate: null,
+        dueTime: null,
+        assigneeIds: [fixture.userId],
+      }, fixture.userId);
+      expect(created.dueDate).toBeNull();
+      expect(created.dueTime).toBeNull();
+
+      await expect(tasks.update(created.id, { dueTime: '14:30' }, fixture.userId)).rejects.toBeInstanceOf(BadRequestException);
+      const withTime = await tasks.update(created.id, { dueDate: '2028-02-29', dueTime: '14:30' }, fixture.userId);
+      expect(withTime?.dueDate).toBe('2028-02-29');
+      expect(withTime?.dueTime).toMatch(/^14:30/);
+
+      const withoutTime = await tasks.update(created.id, { dueTime: null }, fixture.userId);
+      expect(withoutTime?.dueDate).toBe('2028-02-29');
+      expect(withoutTime?.dueTime).toBeNull();
+
+      await expect(tasks.update(created.id, { dueDate: '2026-03-29', dueTime: '02:30' }, fixture.userId)).rejects.toBeInstanceOf(BadRequestException);
+      const afterInvalidTime = await client.query('SELECT to_char("dueDate", \'YYYY-MM-DD\') AS "dueDate", "dueTime" FROM "Task" WHERE "id" = $1', [created.id]);
+      expect(afterInvalidTime.rows[0]).toEqual({ dueDate: '2028-02-29', dueTime: null });
+
+      const noDeadline = await tasks.update(created.id, { dueDate: null }, fixture.userId);
+      expect(noDeadline?.dueDate).toBeNull();
+      expect(noDeadline?.dueTime).toBeNull();
+
+      await tasks.complete(created.id, fixture.userId, randomUUID());
+      await expect(tasks.update(created.id, { dueDate: '2028-03-01' }, fixture.userId)).rejects.toBeInstanceOf(ConflictException);
+      const history = await client.query('SELECT count(*)::int AS count FROM "TaskCompletion" WHERE "taskId" = $1', [created.id]);
+      expect(history.rows[0].count).toBe(1);
     } finally {
       await removeFixture(fixture);
     }

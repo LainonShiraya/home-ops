@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4f067e6ad0fa9a6abeb53ac7b44e82c7c57465a4e750ecdf27d45de70a356414'>;
+  StorageHashBase<'8ffdbc4e732970ca0948dd368bda5a0df281661e1e78f005fd406f749292568b'>;
 export type ExecutionHash =
   ExecutionHashBase<'c15e5492d7f3bb61d9773d3e17d8aa98e1ffb8e391a49a2e7bdc8bc44d5c9884'>;
 export type ProfileHash =
@@ -423,6 +423,7 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['Household']['createdAt'];
     id: FieldOutputTypes['public']['Household']['id'];
     name: FieldOutputTypes['public']['Household']['name'];
+    timeZone: FieldOutputTypes['public']['Household']['timeZone'];
     updatedAt: FieldOutputTypes['public']['Household']['updatedAt'];
     invitations: public_HouseholdInvitation[];
     members: public_HouseholdMember[];
@@ -573,8 +574,10 @@ export namespace Models {
   export type public_Task = {
     assigneeId: FieldOutputTypes['public']['Task']['assigneeId'];
     category: FieldOutputTypes['public']['Task']['category'];
+    createdAt: FieldOutputTypes['public']['Task']['createdAt'];
     createdBy: FieldOutputTypes['public']['Task']['createdBy'];
     dueDate: FieldOutputTypes['public']['Task']['dueDate'];
+    dueTime: FieldOutputTypes['public']['Task']['dueTime'];
     householdId: FieldOutputTypes['public']['Task']['householdId'];
     id: FieldOutputTypes['public']['Task']['id'];
     pointsAwarded: FieldOutputTypes['public']['Task']['pointsAwarded'];
@@ -759,6 +762,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly timeZone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Europe/Warsaw'>;
+                  };
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -1632,6 +1645,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly createdBy: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1639,9 +1658,15 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly dueDate: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-string@1';
-                  readonly nullable: false;
+                  readonly dataType: 'pg/date';
+                  readonly codecId: 'pg/date-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly dueTime: {
+                  readonly dataType: 'pg/time';
+                  readonly codecId: 'pg/time-string@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly householdId: {
@@ -2438,6 +2463,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly timeZone: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -2529,6 +2558,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
+                readonly timeZone: { readonly column: 'timeZone' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
@@ -3318,16 +3348,24 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly createdAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
               readonly createdBy: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly dueDate: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-string@1';
-                };
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
+              };
+              readonly dueTime: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/time-string@1' };
               };
               readonly householdId: {
                 readonly nullable: false;
@@ -3458,8 +3496,10 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly assigneeId: { readonly column: 'assigneeId' };
                 readonly category: { readonly column: 'category' };
+                readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdBy: { readonly column: 'createdBy' };
                 readonly dueDate: { readonly column: 'dueDate' };
+                readonly dueTime: { readonly column: 'dueTime' };
                 readonly householdId: { readonly column: 'householdId' };
                 readonly id: { readonly column: 'id' };
                 readonly pointsAwarded: { readonly column: 'pointsAwarded' };

@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
 import { splitTaskPoints } from './task-points.js';
+import { DEFAULT_HOUSEHOLD_TIME_ZONE, assertValidTaskDeadline } from './task-deadline.js';
 
 @Injectable()
 export class TasksService {
@@ -67,6 +68,9 @@ export class TasksService {
     const assigneeIds = this.resolveAssigneeIds(dto.assigneeIds, dto.assigneeId);
     return this.prisma.db.transaction(async (tx) => {
       await this.requireActiveMember(dto.householdId, actorId, tx.orm);
+      const household = await tx.orm.public.Household.where({ id: dto.householdId }).first();
+      if (!household) throw new NotFoundException('Household not found.');
+      this.validateTaskDeadline(dto.dueDate, dto.dueTime, household.timeZone);
       await this.requireActiveAssignments(dto.householdId, assigneeIds, tx.orm);
       const pointsAwardedTo = dto.pointsAwardedTo ?? null;
       if (pointsAwardedTo) await this.requireActiveMember(dto.householdId, pointsAwardedTo, tx.orm);
@@ -78,7 +82,9 @@ export class TasksService {
         category: dto.category,
         priority: dto.priority,
         repetition: dto.repetition,
-        dueDate: dto.dueDate,
+        createdAt: new Date().toISOString(),
+        dueDate: dto.dueDate ?? null,
+        dueTime: dto.dueTime ?? null,
         assigneeId: assigneeIds[0],
         createdBy: actorId,
         pointsAwarded: dto.pointsAwarded ?? 0,
@@ -101,7 +107,13 @@ export class TasksService {
         throw new ConflictException('A completed task cannot be edited. Reopen it first.');
       }
 
-      const { assigneeId: legacyAssigneeId, assigneeIds: requestedAssigneeIds, ...taskFields } = dto;
+      const {
+        assigneeId: legacyAssigneeId,
+        assigneeIds: requestedAssigneeIds,
+        dueDate: requestedDueDate,
+        dueTime: requestedDueTime,
+        ...taskFields
+      } = dto;
       const assignmentsChanged = requestedAssigneeIds !== undefined || legacyAssigneeId !== undefined;
       const assigneeIds = assignmentsChanged
         ? this.resolveAssigneeIds(requestedAssigneeIds, legacyAssigneeId)
@@ -109,8 +121,16 @@ export class TasksService {
       if (assigneeIds) await this.requireActiveAssignments(task.householdId, assigneeIds, tx.orm);
       if (dto.pointsAwardedTo) await this.requireActiveMember(task.householdId, dto.pointsAwardedTo, tx.orm);
 
+      const household = await tx.orm.public.Household.where({ id: task.householdId }).first();
+      if (!household) throw new NotFoundException('Household not found.');
+      const dueDate = requestedDueDate === undefined ? task.dueDate : requestedDueDate;
+      const dueTime = requestedDueDate === null ? null : requestedDueTime === undefined ? task.dueTime : requestedDueTime;
+      this.validateTaskDeadline(dueDate, dueTime, household.timeZone);
+
       const updated = await tx.orm.public.Task.where({ id }).updateFirst({
         ...taskFields,
+        ...(requestedDueDate !== undefined ? { dueDate: requestedDueDate } : {}),
+        ...(requestedDueDate === null ? { dueTime: null } : requestedDueTime !== undefined ? { dueTime: requestedDueTime } : {}),
         ...(assigneeIds ? { assigneeId: assigneeIds[0] } : {}),
       });
       if (assigneeIds) await this.replaceAssignments(tx.orm, task.householdId, task.id, assigneeIds);
@@ -329,6 +349,14 @@ export class TasksService {
     if (ids.length === 0) throw new BadRequestException('Assign this task to at least one active household member.');
     if (new Set(ids).size !== ids.length) throw new BadRequestException('Duplicate task assignments are not allowed.');
     return ids;
+  }
+
+  private validateTaskDeadline(date: string | null | undefined, time: string | null | undefined, timeZone?: string) {
+    try {
+      assertValidTaskDeadline(date, time, timeZone || DEFAULT_HOUSEHOLD_TIME_ZONE);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Task deadline is invalid.');
+    }
   }
 
   private async requireActiveAssignments(

@@ -26,7 +26,7 @@ export class HouseholdsService {
   async list(actorId: string) {
     return this.prisma.db.orm.public.HouseholdMember
       .where({ userId: actorId, status: 'ACTIVE' })
-      .include('household', (household) => household.select('id', 'name'))
+      .include('household', (household) => household.select('id', 'name', 'timeZone'))
       .all();
   }
 

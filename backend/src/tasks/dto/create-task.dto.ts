@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   IsArray,
   ArrayNotEmpty,
   ArrayUnique,
@@ -31,8 +32,13 @@ export class CreateTaskDto {
   @IsIn(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'])
   repetition!: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
-  @IsDateString()
-  dueDate!: string;
+  @IsOptional()
+  @IsDateString({ strict: true })
+  dueDate?: string | null;
+
+  @IsOptional()
+  @Matches(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+  dueTime?: string | null;
 
   @IsOptional()
   @IsUUID()

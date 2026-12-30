@@ -33,11 +33,11 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   }, [activeHousehold?.id, getToken, reload]);
   const createTask = useCallback(async (input: TaskInput) => {
     if (!activeHousehold) return;
-    await apiRequest(getToken, '/tasks', { method: 'POST', body: JSON.stringify({ ...toApiInput(input), pointsAwarded: getTaskPoints(input.priority), householdId: activeHousehold.id, dueDate: new Date(`${input.dueDate}T12:00:00`).toISOString() }) });
+    await apiRequest(getToken, '/tasks', { method: 'POST', body: JSON.stringify({ ...toApiInput(input), pointsAwarded: getTaskPoints(input.priority), householdId: activeHousehold.id }) });
     setReload((value) => value + 1);
   }, [activeHousehold, getToken]);
   const updateTask = useCallback(async (taskId: string, input: TaskInput) => {
-    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: JSON.stringify({ ...toApiInput(input), pointsAwarded: getTaskPoints(input.priority), dueDate: new Date(`${input.dueDate}T12:00:00`).toISOString() }) });
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}`, { method: 'PATCH', body: JSON.stringify({ ...toApiInput(input), pointsAwarded: getTaskPoints(input.priority) }) });
     setReload((value) => value + 1);
   }, [getToken]);
   const deleteTask = useCallback(async (taskId: string) => {

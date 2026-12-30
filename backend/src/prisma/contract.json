@@ -242,6 +242,13 @@
                   "kind": "scalar"
                 }
               },
+              "timeZone": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -367,6 +374,9 @@
                 },
                 "name": {
                   "column": "name"
+                },
+                "timeZone": {
+                  "column": "timeZone"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -1653,6 +1663,13 @@
                   "kind": "scalar"
                 }
               },
+              "createdAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "createdBy": {
                 "nullable": false,
                 "type": {
@@ -1661,9 +1678,16 @@
                 }
               },
               "dueDate": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
-                  "codecId": "pg/timestamptz-string@1",
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "dueTime": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/time-string@1",
                   "kind": "scalar"
                 }
               },
@@ -1888,11 +1912,17 @@
                 "category": {
                   "column": "category"
                 },
+                "createdAt": {
+                  "column": "createdAt"
+                },
                 "createdBy": {
                   "column": "createdBy"
                 },
                 "dueDate": {
                   "column": "dueDate"
+                },
+                "dueTime": {
+                  "column": "dueTime"
                 },
                 "householdId": {
                   "column": "householdId"
@@ -2814,6 +2844,15 @@
                 "name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": false
+                },
+                "timeZone": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "Europe/Warsaw"
+                  },
                   "nullable": false
                 },
                 "updatedAt": {
@@ -4149,15 +4188,25 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
                 "createdBy": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
                 },
                 "dueDate": {
-                  "codecId": "pg/timestamptz-string@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": false
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": true
+                },
+                "dueTime": {
+                  "codecId": "pg/time-string@1",
+                  "dataType": "pg/time",
+                  "nullable": true
                 },
                 "householdId": {
                   "codecId": "pg/text@1",
@@ -5238,7 +5287,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "4f067e6ad0fa9a6abeb53ac7b44e82c7c57465a4e750ecdf27d45de70a356414"
+    "storageHash": "8ffdbc4e732970ca0948dd368bda5a0df281661e1e78f005fd406f749292568b"
   },
   "execution": {
     "executionHash": "c15e5492d7f3bb61d9773d3e17d8aa98e1ffb8e391a49a2e7bdc8bc44d5c9884",

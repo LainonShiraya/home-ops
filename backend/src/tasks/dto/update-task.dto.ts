@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   IsArray,
   ArrayNotEmpty,
   ArrayUnique,
@@ -29,8 +30,13 @@ export class UpdateTaskDto {
   repetition?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
   @IsOptional()
-  @IsDateString()
-  dueDate?: string;
+  @IsOptional()
+  @IsDateString({ strict: true })
+  dueDate?: string | null;
+
+  @IsOptional()
+  @Matches(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+  dueTime?: string | null;
 
   @IsOptional()
   @IsUUID()

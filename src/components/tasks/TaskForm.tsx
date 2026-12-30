@@ -10,6 +10,7 @@ import type {
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
 import { getApiErrorMessage } from "../../api/apiClient";
 import { getTaskPoints, splitTaskPoints } from "../../utils/taskUtils";
+import { DEFAULT_HOUSEHOLD_TIME_ZONE, localDateAt } from "../../utils/taskDeadline";
 type TaskFormProps = {
   onSubmit: (input: TaskInput) => Promise<void>;
   onCancel: () => void;
@@ -55,12 +56,14 @@ function SubmitButton({ isEditButton }: { isEditButton: boolean }) {
 }
 
 function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
-  const { members, currentUserId } = useHouseholds();
+  const { members, currentUserId, activeHousehold } = useHouseholds();
 
   const [priority, setPriority] = useState<TaskPriority>(
     initialValues?.priority ?? "medium",
   );
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>(initialValues?.assigneeIds ?? (initialValues?.assigneeId ? [initialValues.assigneeId] : currentUserId ? [currentUserId] : []));
+  const [selectedDate, setSelectedDate] = useState(initialValues?.dueDate ?? "");
+  const [selectedTime, setSelectedTime] = useState(initialValues?.dueTime?.slice(0, 5) ?? "");
 
   const [formState, formAction] = useActionState(
     async (
@@ -68,17 +71,12 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
       formData: FormData,
     ): Promise<TaskFormState> => {
       const title = String(formData.get("title") ?? "").trim();
-      const dueDate = String(formData.get("dueDate") ?? "");
-
       const errors: TaskFormState["errors"] = {};
 
       if (!title) {
         errors.title = "Nazwa zadania jest wymagana";
       }
 
-      if (!dueDate) {
-        errors.dueDate = "Termin jest wymagany";
-      }
       if (selectedAssignees.length === 0) {
         errors.request = "Wybierz co najmniej jedną osobę";
       }
@@ -91,7 +89,8 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         title,
         category: String(formData.get("category") ?? "Dom"),
         priority,
-        dueDate,
+        dueDate: selectedDate || null,
+        dueTime: selectedDate && selectedTime ? selectedTime : null,
         assigneeIds: selectedAssignees,
         repetition: formData.get("repetition") as TaskRepetition,
       };
@@ -109,19 +108,9 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
     initialState,
   );
 
-  const today = new Date();
-
-  const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0"),
-  ].join("-");
-
-  const minDate = initialValues?.dueDate
-    ? initialValues.dueDate < todayString
-      ? initialValues.dueDate
-      : todayString
-    : todayString;
+  const timeZone = activeHousehold?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE;
+  const todayString = localDateAt(new Date(), timeZone);
+  const minDate = initialValues?.dueDate && initialValues.dueDate < todayString ? initialValues.dueDate : todayString;
 
   return (
     <form action={formAction} className="space-y-5">
@@ -265,10 +254,13 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
         <input
           id="dueDate"
-          name="dueDate"
           type="date"
           min={minDate}
-          defaultValue={initialValues?.dueDate?.split("T")[0] ?? ""}
+          value={selectedDate}
+          onChange={(event) => {
+            setSelectedDate(event.target.value);
+            if (!event.target.value) setSelectedTime("");
+          }}
           className="
             w-full rounded-xl border border-slate-200
             bg-white px-4 py-3 text-sm
@@ -278,11 +270,16 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
           "
         />
 
-        {formState.errors.dueDate && (
-          <p className="mt-1 text-sm text-red-600">
-            {formState.errors.dueDate}
-          </p>
-        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {selectedDate && <button type="button" onClick={() => { setSelectedDate(""); setSelectedTime(""); }} className="min-h-9 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600">Wyczyść termin</button>}
+        </div>
+        {selectedDate && <div className="mt-3">
+          <label htmlFor="dueTime" className="mb-2 block text-sm font-medium text-slate-700">Godzina (opcjonalnie)</label>
+          <div className="flex items-center gap-2">
+            <input id="dueTime" type="time" step={60} lang="pl-PL" value={selectedTime} onChange={(event) => setSelectedTime(event.target.value)} className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            {selectedTime && <button type="button" onClick={() => setSelectedTime("")} className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">Wyczyść godzinę</button>}
+          </div>
+        </div>}
       </div>
 
       {/* Repetition */}

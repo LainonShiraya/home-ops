@@ -24,7 +24,9 @@ export type Task = {
   assigneeId: string;
   assigneeIds?: string[];
   assignees?: TaskAssignee[];
-  dueDate: string;
+  dueDate: string | null;
+  dueTime?: string | null;
+  createdAt?: string;
   repetition: TaskRepetition;
   pointsAwarded: number;
   pointsAwardedTo?: string;
@@ -43,7 +45,8 @@ export type TaskInput = {
   title: string
   category: string
   priority: TaskPriority
-  dueDate: string
+  dueDate: string | null
+  dueTime: string | null
   repetition: TaskRepetition
   assigneeIds: string[]
 }

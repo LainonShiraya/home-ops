@@ -15,6 +15,8 @@ const nonnegativePointsDirectory = '20261228T1121_prevent_negative_points';
 const rewardsDirectory = '20261228T1217_rewards_redemptions';
 const authHouseholdsDirectory = '20261228T1306_auth_households';
 const taskEnhancementsDirectory = '20261229T1119_task_multi_assignments';
+const taskDueDateDirectory = '20261229T1205_task_due_date_time';
+const taskCreatedAtDirectory = '20261229T1221_task_creation_time';
 const baselineHash = '234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13';
 const membershipHash = 'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49';
 const tasksPointsHash = '229dacd6ebacfc7e2fe69856f9935fa43753278047ce51858a6c32124b62ca5e';
@@ -22,6 +24,8 @@ const finalHash = 'c389e6008430feb4aea75d7f6fc921dc9afc6fc3529d1751a88dcc75f5c60
 const rewardsHash = '5aab00173af2e30483f7ce90e06260583395cac3dc78f6dcccac70638b055f40';
 const authHouseholdsHash = '1a437fbe7f7c4e4d301f3696b0559008aa6de1668c20ef893a5ae679224db1ce';
 const taskEnhancementsHash = '4f067e6ad0fa9a6abeb53ac7b44e82c7c57465a4e750ecdf27d45de70a356414';
+const taskDueDateHash = '80e5050ca10f67c4c4804fa78071106d86f8111812ed7725caede5223ca531ff';
+const taskCreatedAtHash = '8ffdbc4e732970ca0948dd368bda5a0df281661e1e78f005fd406f749292568b';
 const baselineSnapshotDirectory = baselineHash;
 const membershipSnapshotDirectory = membershipHash;
 const tasksPointsSnapshotDirectory = tasksPointsHash;
@@ -279,6 +283,36 @@ async function applyTaskEnhancementsMigration(url: string) {
   const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-enhancements-test', '--json'], url));
   expect(status.state).toBe('up-to-date');
   expect(status.migrations?.find((item) => item.dirName === taskEnhancementsDirectory)?.status).toBe('applied');
+}
+
+async function applyTaskDueDateMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'task-due-date-test'], url);
+  expectPrismaSuccess(result, 'Applying optional local date and time migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-due-date-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === taskDueDateDirectory)?.status).toBe('applied');
+}
+
+async function applyTaskCreatedAtMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'task-created-at-test'], url);
+  expectPrismaSuccess(result, 'Applying optional task creation timestamp migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-created-at-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === taskCreatedAtDirectory)?.status).toBe('applied');
+}
+
+async function expectTaskDueDateSchema(client: Client) {
+  const fields = await client.query(
+    `SELECT table_name, column_name, data_type, is_nullable, column_default
+     FROM information_schema.columns WHERE table_schema = 'public'
+       AND ((table_name = 'Task' AND column_name = ANY($1::text[])) OR (table_name = 'Household' AND column_name = 'timeZone'))`,
+    [['dueDate', 'dueTime', 'createdAt']],
+  );
+  const byName = new Map(fields.rows.map((field) => [`${field.table_name}.${field.column_name}`, field]));
+  expect(byName.get('Task.dueDate')).toMatchObject({ data_type: 'date', is_nullable: 'YES' });
+  expect(byName.get('Task.dueTime')).toMatchObject({ data_type: 'time without time zone', is_nullable: 'YES' });
+  expect(byName.get('Household.timeZone')).toMatchObject({ data_type: 'text', is_nullable: 'NO', column_default: "'Europe/Warsaw'::text" });
+  expect(byName.get('Task.createdAt')).toMatchObject({ data_type: 'timestamp with time zone', is_nullable: 'YES', column_default: null });
 }
 
 async function expectAuthHouseholdsSchema(client: Client) {
@@ -580,7 +614,10 @@ async function dataSnapshotForComparison(client: Client) {
     User: 'SELECT "id", "email", "name", "username" FROM "User" ORDER BY "id"',
     Household: 'SELECT "id", "name" FROM "Household" ORDER BY "id"',
     HouseholdMember: 'SELECT "id", "householdId", "userId", "role" FROM "HouseholdMember" ORDER BY "id"',
-    Task: 'SELECT "id", "householdId", "title", "category", "status", "priority", "repetition", "dueDate", "pointsAwarded", "pointsAwardedTo", "createdBy", "assigneeId" FROM "Task" ORDER BY "id"',
+    Task: `SELECT "id", "householdId", "title", "category", "status", "priority", "repetition",
+      to_char(CASE WHEN pg_typeof("dueDate")::text = 'date' THEN "dueDate"::timestamp
+        ELSE "dueDate"::timestamptz AT TIME ZONE 'Europe/Warsaw' END, 'YYYY-MM-DD') AS "dueDate",
+      "pointsAwarded", "pointsAwardedTo", "createdBy", "assigneeId" FROM "Task" ORDER BY "id"`,
     Reward: 'SELECT "id", "householdId", "title", "description", "cost", "createdBy" FROM "Reward" ORDER BY "id"',
     HouseholdPoints: 'SELECT "id", "householdId", "userId", "points" FROM "HouseholdPoints" ORDER BY "id"',
   } as const;
@@ -680,7 +717,9 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await cp(path.join(sourceApp, rewardsDirectory), path.join(targetApp, rewardsDirectory), { recursive: true });
     await cp(path.join(sourceApp, authHouseholdsDirectory), path.join(targetApp, authHouseholdsDirectory), { recursive: true });
     await cp(path.join(sourceApp, taskEnhancementsDirectory), path.join(targetApp, taskEnhancementsDirectory), { recursive: true });
-    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash]) {
+    await cp(path.join(sourceApp, taskDueDateDirectory), path.join(targetApp, taskDueDateDirectory), { recursive: true });
+    await cp(path.join(sourceApp, taskCreatedAtDirectory), path.join(targetApp, taskCreatedAtDirectory), { recursive: true });
+    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash, taskDueDateHash, taskCreatedAtHash]) {
       await cp(
         path.join(sourceMigrations, 'snapshots', snapshot),
         path.join(temporaryMigrationDirectory, 'snapshots', snapshot),
@@ -714,6 +753,14 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await writeFile(
       path.join(targetApp, 'refs', 'task-enhancements-test.json'),
       JSON.stringify({ formatVersion: 1, hash: taskEnhancementsHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'task-due-date-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: taskDueDateHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'task-created-at-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: taskCreatedAtHash, invariants: [] }, null, 2),
     );
 
     temporaryConfigPath = path.join(temporaryRoot, 'prisma.migration-test.config.ts');
@@ -803,11 +850,14 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyRewardsMigration(database.url);
       await applyAuthHouseholdsMigration(database.url);
       await applyTaskEnhancementsMigration(database.url);
+      await applyTaskDueDateMigration(database.url);
+      await applyTaskCreatedAtMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectMembershipSchema(client);
         await expectTasksPointsSchema(client);
         await expectRewardsSchema(client);
         await expectAuthHouseholdsSchema(client);
+        await expectTaskDueDateSchema(client);
       });
     } finally {
       await dropDatabase(database.name);
@@ -822,6 +872,7 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       let ids: FixtureIds;
       await withClient(database.url, async (client) => {
         ids = await insertConsistentFixture(client);
+        await client.query('UPDATE "Task" SET "dueDate" = $1 WHERE "id" = $2', ['2027-01-15T23:30:00Z', ids.tasks[0]]);
         before = await dataSnapshotForComparison(client);
       });
       await applyMembershipMigration(database.url);
@@ -829,8 +880,18 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyFinalPointsMigration(database.url);
       await applyRewardsMigration(database.url);
       await applyAuthHouseholdsMigration(database.url);
+      await applyTaskEnhancementsMigration(database.url);
+      await applyTaskDueDateMigration(database.url);
+      await applyTaskCreatedAtMigration(database.url);
       await withClient(database.url, async (client) => {
         expect(await dataSnapshotForComparison(client)).toEqual(before!);
+        await expectTaskDueDateSchema(client);
+        const dueDate = await client.query('SELECT to_char("dueDate", \'YYYY-MM-DD\') AS "dueDate", "dueTime" FROM "Task" WHERE "id" = $1', [ids!.tasks[0]]);
+        expect(dueDate.rows[0]).toEqual({ dueDate: '2027-01-16', dueTime: null });
+        const createdAt = await client.query('SELECT count(*)::int AS count FROM "Task" WHERE "createdAt" IS NOT NULL');
+        expect(createdAt.rows[0].count).toBe(0);
+        const householdZones = await client.query('SELECT DISTINCT "timeZone" FROM "Household"');
+        expect(householdZones.rows).toEqual([{ timeZone: 'Europe/Warsaw' }]);
         const memberships = await client.query(
           `SELECT "id", "householdId", "userId", "status", "joinedAt", "endedAt", "updatedAt"
            FROM "HouseholdMember" ORDER BY "id"`,
@@ -903,6 +964,8 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyRewardsMigration(database.url);
       await applyAuthHouseholdsMigration(database.url);
       await applyTaskEnhancementsMigration(database.url);
+      await applyTaskDueDateMigration(database.url);
+      await applyTaskCreatedAtMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectRewardsSchema(client);
         const ledger = await client.query(

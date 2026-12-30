@@ -24,6 +24,8 @@ export function getApiErrorMessage(error: unknown, fallback = 'Nie udało się w
     if (error.status === 401) return 'Sesja wygasła. Zaloguj się ponownie.';
     if (error.status === 403) return 'Nie masz uprawnień do wykonania tej operacji.';
     if (error.status === 404) return 'Nie znaleziono tego elementu. Odśwież widok i spróbuj ponownie.';
+    if (error.status === 400 && /time does not exist in the household time zone/i.test(error.message)) return 'Ta godzina nie występuje w strefie czasowej gospodarstwa w wybranym dniu.';
+    if (error.status === 400 && /task time requires a task date/i.test(error.message)) return 'Aby ustawić godzinę, najpierw wybierz datę.';
     if (error.status === 400) return 'Dane operacji są nieprawidłowe. Sprawdź formularz i spróbuj ponownie.';
     if (error.status >= 500) return 'Serwer napotkał problem. Spróbuj ponownie za chwilę.';
     return error.message || fallback;

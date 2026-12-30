@@ -1,7 +1,7 @@
 import { CalendarDays, CircleCheck, Circle } from "lucide-react";
 import type { Task } from "../../types/task";
-import { formatDate } from "../../utils/date";
 import { getTaskPoints, repetitionLabels, splitTaskPoints } from "../../utils/taskUtils";
+import { DEFAULT_HOUSEHOLD_TIME_ZONE, formatTaskDeadline, isTaskOverdue } from "../../utils/taskDeadline";
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
 
 type TaskCardProps = {
@@ -10,11 +10,14 @@ type TaskCardProps = {
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   isPending?: boolean;
+  now: Date;
+  timeZone?: string;
 };
 
-function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false }: TaskCardProps) {
+function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false, now, timeZone = DEFAULT_HOUSEHOLD_TIME_ZONE }: TaskCardProps) {
   const isCompleted = task.status === "completed";
-  const formattedDueDate = formatDate(task.dueDate);
+  const formattedDueDate = formatTaskDeadline(task, now, timeZone);
+  const overdue = isTaskOverdue(task, now, timeZone);
   const { members, currentUserId } = useHouseholds();
   const assigneeIds = task.assigneeIds?.length ? task.assigneeIds : [task.assigneeId];
   const assignees = assigneeIds.map((id) => task.assignees?.find((person) => person.id === id) ?? members.find((member) => member.id === id)).filter(Boolean);
@@ -81,7 +84,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete, isPending = false }: TaskC
 
           <span className="flex items-center gap-1">
             <CalendarDays size={13} />
-            {formattedDueDate}
+            <span className={overdue ? "font-semibold text-red-600" : task.dueDate ? "text-slate-500" : "text-slate-400"}>{formattedDueDate}</span>
           </span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
