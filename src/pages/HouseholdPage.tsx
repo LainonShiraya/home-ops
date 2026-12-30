@@ -26,7 +26,7 @@ export default function HouseholdPage() {
   };
 
   if (!activeHousehold && !token) return <HouseholdEmptyState />;
-  return <main className="px-6 pb-24 lg:pb-6">
+  return <main className="min-w-0 px-4 pb-24 sm:px-6 lg:pb-6">
     <h1 className="pb-4 text-2xl font-bold text-slate-900">Gospodarstwo</h1>
     {token && <section className="mb-4 rounded-2xl border bg-white p-4"><h2 className="font-semibold">Zaproszenie do gospodarstwa</h2><button disabled={busy} onClick={() => void accept()} className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-white disabled:opacity-50">Dołącz do gospodarstwa</button>{message && <p className="mt-2 text-sm">{message}</p>}</section>}
     {activeHousehold && <>

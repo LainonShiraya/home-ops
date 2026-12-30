@@ -50,11 +50,11 @@ function JoinHouseholdModal({
       onMouseDown={handleOverlayClick}
       className="fixed inset-0 z-50 flex items-end bg-slate-900/40 sm:items-center sm:justify-center"
     >
-      <div className="w-full rounded-t-3xl bg-white p-6 sm:max-w-md sm:rounded-2xl">
+      <div className="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-3xl bg-white p-4 sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6">
         <div className="mb-6 flex items-center justify-between">
           <h2
             id="join-household-title"
-            className="text-xl font-bold text-slate-900"
+            className="min-w-0 break-words text-xl font-bold text-slate-900 [overflow-wrap:anywhere]"
           >
             Dołącz do domu
           </h2>

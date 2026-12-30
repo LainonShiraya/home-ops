@@ -21,11 +21,11 @@ function RewardActionModal({
       onMouseDown={onClose}
     >
       <div
-        className="w-full rounded-t-3xl bg-white p-6 sm:max-w-md sm:rounded-2xl"
+        className="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-3xl bg-white p-4 sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">Archiwizuj nagrodę</h2>
+          <h2 className="min-w-0 break-words text-xl font-bold text-slate-900 [overflow-wrap:anywhere]">Archiwizuj nagrodę</h2>
 
           <button
             type="button"
@@ -39,7 +39,7 @@ function RewardActionModal({
 
         <p className="mt-4 text-sm leading-6 text-slate-500">
           Czy na pewno chcesz zarchiwizować nagrodę{" "}
-          <span className="font-semibold text-slate-700">„{rewardTitle}”</span>?
+          <span className="break-words font-semibold text-slate-700 [overflow-wrap:anywhere]">„{rewardTitle}”</span>?
           Nagroda zniknie ze sklepu. Historia realizacji pozostanie dostępna.
         </p>
 

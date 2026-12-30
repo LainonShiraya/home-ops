@@ -1,6 +1,6 @@
 function ExpensesPage() {
   return (
-    <main className="px-6 pb-24 lg:pb-6">
+    <main className="min-w-0 px-4 pb-24 sm:px-6 lg:pb-6">
       <h1 className="text-2xl font-bold text-slate-900">Wydatki</h1>
     </main>
   );

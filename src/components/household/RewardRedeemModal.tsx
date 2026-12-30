@@ -29,11 +29,11 @@ function RewardRedeemModal({
       onMouseDown={onClose}
     >
       <div
-        className="w-full rounded-t-3xl bg-white p-6 sm:max-w-md sm:rounded-2xl"
+        className="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-3xl bg-white p-4 sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="min-w-0 break-words text-xl font-bold text-slate-900 [overflow-wrap:anywhere]">
             Wykorzystać nagrodę?
           </h2>
 
@@ -47,16 +47,16 @@ function RewardRedeemModal({
           </button>
         </div>
 
-        <div className="mt-6 flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
+        <div className="mt-6 flex min-w-0 items-center gap-4 rounded-2xl bg-slate-50 p-4">
           <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600">
             <Gift size={24} />
           </div>
 
-          <div>
-            <h3 className="font-semibold text-slate-900">{reward.title}</h3>
+          <div className="min-w-0 flex-1">
+            <h3 className="break-words font-semibold text-slate-900 [overflow-wrap:anywhere]">{reward.title}</h3>
 
             {reward.description && (
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 break-words text-sm text-slate-500 [overflow-wrap:anywhere]">
                 {reward.description}
               </p>
             )}

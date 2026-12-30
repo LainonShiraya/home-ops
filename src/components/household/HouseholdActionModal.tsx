@@ -50,7 +50,7 @@ function HouseholdActionModal({
       onMouseDown={onClose}
     >
       <div
-        className="w-full rounded-t-3xl bg-white p-6 sm:max-w-md sm:rounded-2xl"
+        className="max-h-[calc(100dvh-1rem)] w-full overflow-y-auto rounded-t-3xl bg-white p-4 sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-2xl sm:p-6"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-red-100 text-red-600">
