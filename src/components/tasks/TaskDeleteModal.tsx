@@ -56,7 +56,7 @@ function TaskDeleteModal({ task, onConfirm, onClose, isPending = false }: TaskDe
           w-full max-w-sm
           rounded-2xl
           bg-white
-          p-6
+          p-4 sm:p-6
           shadow-2xl
         "
       >

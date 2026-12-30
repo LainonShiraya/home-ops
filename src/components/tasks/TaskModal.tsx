@@ -55,7 +55,7 @@ function TaskModal({
   fixed inset-0 z-50
   flex items-center justify-center
   bg-slate-900/40
-  p-4
+  p-3 sm:p-4
   backdrop-blur-sm
 "
     >
@@ -65,7 +65,7 @@ function TaskModal({
           max-h-[calc(100dvh-2rem)] overflow-y-auto
           rounded-t-3xl
           bg-white
-          p-6
+          p-4 sm:p-6
           shadow-2xl
 
           sm:max-w-lg

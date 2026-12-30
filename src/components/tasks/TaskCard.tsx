@@ -51,7 +51,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
   return (
     <article
       className="
-        flex items-start gap-3
+        grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3
         rounded-2xl
         border border-slate-200
         bg-white
@@ -59,7 +59,8 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
         shadow-sm
       "
     >
-      {isSkipped && <div role="status" className="mt-0.5 flex shrink-0 flex-col items-center gap-1 text-slate-400" aria-label={`Pominięte: ${task.title}`}><SkipForward size={22} aria-hidden="true" /><span className="max-w-14 text-center text-[9px] leading-3 text-slate-500">Pominięte</span></div>}
+      <div className="col-start-1 row-start-1 mt-0.5 flex shrink-0 flex-col items-center gap-1">
+      {isSkipped && <div role="status" className="flex flex-col items-center gap-1 text-slate-400" aria-label={`Pominięte: ${task.title}`}><SkipForward size={22} aria-hidden="true" /><span className="max-w-14 text-center text-[9px] leading-3 text-slate-500">Pominięte</span></div>}
       <button
         type="button"
         hidden={isSkipped}
@@ -81,7 +82,7 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
         }
         className={`
     ${isSkipped ? "!hidden" : ""}
-    mt-0.5 flex shrink-0 flex-col items-center gap-1 transition
+    flex shrink-0 flex-col items-center gap-1 transition
     ${
       canComplete
         ? "cursor-pointer text-slate-400 hover:text-blue-600"
@@ -97,11 +98,12 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
           <Circle size={22} />
         )}
       </button>
+      </div>
 
-      <div className="min-w-0 flex-1">
+      <div className="col-start-2 row-start-1 min-w-0">
         <h2
           className={`
-            text-sm font-semibold
+            break-words text-sm font-semibold [overflow-wrap:anywhere]
             ${isCompleted || isSkipped ? "text-slate-400 line-through" : "text-slate-900"}
           `}
         >
@@ -128,9 +130,9 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
           {checklist.length > 0 && <>
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" aria-label={`Postęp checklisty: ${completedChecklistCount} z ${checklist.length}`}><div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${completedChecklistCount / checklist.length * 100}%` }} /></div>
             <ul className="space-y-1">
-              {checklist.map((item) => <li key={item.id} className="flex min-h-11 items-center gap-2">
+              {checklist.map((item) => <li key={item.id} className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
                 <input type="checkbox" checked={item.completed} disabled={!canChangeChecklist || !canComplete || isPending} onChange={(event) => { void runChecklistAction(() => onChecklistCompletion(task.id, item.id, event.target.checked)); }} aria-label={`${item.completed ? "Cofnij wykonanie" : "Oznacz jako wykonane"}: ${item.content}`} className="h-5 w-5 shrink-0 accent-blue-600 disabled:opacity-50" />
-                {editingItemId === item.id && canEditChecklist && canChangeChecklist ? <input autoFocus value={editingText} maxLength={300} onChange={(event) => setEditingText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void runChecklistAction(async () => { await onUpdateChecklistItem(task.id, item.id, editingText); setEditingItemId(null); }); } if (event.key === "Escape") setEditingItemId(null); }} onBlur={() => { if (editingText.trim() && editingText.trim() !== item.content) void runChecklistAction(async () => { await onUpdateChecklistItem(task.id, item.id, editingText); setEditingItemId(null); }); else setEditingItemId(null); }} className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-2 text-sm" /> : <span className={`min-w-0 flex-1 break-words text-sm ${item.completed ? "text-slate-400 line-through" : "text-slate-700"}`}>{item.content}</span>}
+                {editingItemId === item.id && canEditChecklist && canChangeChecklist ? <input autoFocus value={editingText} maxLength={300} onChange={(event) => setEditingText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void runChecklistAction(async () => { await onUpdateChecklistItem(task.id, item.id, editingText); setEditingItemId(null); }); } if (event.key === "Escape") setEditingItemId(null); }} onBlur={() => { if (editingText.trim() && editingText.trim() !== item.content) void runChecklistAction(async () => { await onUpdateChecklistItem(task.id, item.id, editingText); setEditingItemId(null); }); else setEditingItemId(null); }} className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-2 text-sm" /> : <span className={`min-w-0 flex-1 break-words text-sm [overflow-wrap:anywhere] ${item.completed ? "text-slate-400 line-through" : "text-slate-700"}`}>{item.content}</span>}
                 {canEditChecklist && canChangeChecklist && <span className="flex shrink-0">
                   <button type="button" aria-label={`Edytuj: ${item.content}`} onClick={() => { setEditingItemId(item.id); setEditingText(item.content); }} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-white"><Pencil size={15} /></button>
                   <button type="button" aria-label={`Usuń: ${item.content}`} onClick={() => { void runChecklistAction(() => onDeleteChecklistItem(task.id, item.id)); }} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-white"><Trash2 size={15} /></button>
@@ -150,11 +152,10 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
         </div>}
       </div>
 
-      <div className="ml-1 flex min-w-0 shrink-0 flex-col items-end gap-1 sm:ml-4">
+      <div className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:ml-2 sm:flex-col sm:items-end sm:justify-start">
         <span
           className={`
-          shrink-0 rounded-full px-2.5 py-1 text-xs font-medium px-4 py-1 
-          flex-1 min-w-[60px]
+          shrink-0 rounded-full px-3 py-1 text-xs font-medium
           ${
             task.priority === "high"
               ? "bg-red-50 text-red-600"
@@ -170,38 +171,36 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
               ? "Średni"
               : "Niski"}
         </span>
-        <div className="flex max-w-36 flex-wrap justify-end gap-1" aria-label="Przypisane osoby">
+        <div className="flex min-w-0 max-w-full flex-wrap justify-end gap-1" aria-label="Przypisane osoby">
           {assignees.map((assignee, index) => <span key={assignee?.id ?? index} title={assignee?.name ?? "Przypisana osoba"} className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-800">{assignee?.name?.slice(0, 1).toUpperCase() ?? "?"}</span>)}
         </div>
-        {!isCompleted && !isSkipped && <p className="text-right text-[11px] text-slate-500">Pula {getTaskPoints(task.priority)} pkt · {expectedShares.map((share) => `${assignees.find((person) => person?.id === share.userId)?.name ?? "Osoba"} ${share.pointsAwarded}`).join(" / ")}</p>}
+        {!isCompleted && !isSkipped && <p className="min-w-0 max-w-full break-words text-left text-[11px] text-slate-500 [overflow-wrap:anywhere] sm:text-right">Pula {getTaskPoints(task.priority)} pkt · {expectedShares.map((share) => `${assignees.find((person) => person?.id === share.userId)?.name ?? "Osoba"} ${share.pointsAwarded}`).join(" / ")}</p>}
         {isSkipped && <button type="button" disabled={isPending} onClick={() => onRestoreSkipped(task.id)} title="Przywraca tylko to wystąpienie; pozostałe zadania serii pozostają bez zmian." aria-label={`Cofnij pominięcie zadania ${task.title}`} className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border border-blue-200 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"><RotateCcw size={14} aria-hidden="true" />Cofnij pominięcie</button>}
-        {task.completion && <p className="max-w-36 text-right text-[11px] text-slate-500">Wykonał(a): {task.completion.completedByName ?? members.find((member) => member.id === task.completion?.completedBy)?.name ?? "członek domu"}{task.completion.awards.length > 0 && <span className="block">{task.completion.awards.map((award) => `${award.name ?? members.find((member) => member.id === award.userId)?.name ?? "Osoba"} +${award.pointsAwarded}`).join(", ")}</span>}</p>}
-        {!isCompleted && !isSkipped && <div className="flex flex-col gap-1 min-[500px]:flex-row">
+        {task.completion && <p className="min-w-0 max-w-full break-words text-left text-[11px] text-slate-500 [overflow-wrap:anywhere] sm:text-right">Wykonał(a): {task.completion.completedByName ?? members.find((member) => member.id === task.completion?.completedBy)?.name ?? "członek domu"}{task.completion.awards.length > 0 && <span className="block">{task.completion.awards.map((award) => `${award.name ?? members.find((member) => member.id === award.userId)?.name ?? "Osoba"} +${award.pointsAwarded}`).join(", ")}</span>}</p>}
+        {!isCompleted && !isSkipped && <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
           <button
-            className="text-sm text-slate-500 rounded-full bg-blue-600 text-white
+            className="min-w-0 rounded-full bg-blue-600 px-2 py-2 text-center text-xs text-white
     shadow-lg transition
     hover:bg-blue-700
-    active:scale-95 px-4 py-1
-    flex-1 min-w-[60px]"
+    active:scale-95 sm:px-4 sm:py-1 sm:text-sm"
             type="button"
             onClick={() => onEdit(task)}
           >
             Edytuj
           </button>
           <button
-            className="text-sm text-slate-500 rounded-full bg-red-600 text-white
+            className="min-w-0 rounded-full bg-red-600 px-2 py-2 text-center text-xs text-white
     shadow-lg transition
     hover:bg-red-700
-    active:scale-95 px-4 py-1
-    flex-1 min-w-[60px]"
+    active:scale-95 sm:px-4 sm:py-1 sm:text-sm"
             type="button"
             onClick={() => onDelete(task)}
           >
             Usuń
           </button>
           {task.recurrence?.active && <>
-            <button type="button" title="Pominięcie dotyczy tylko tego wystąpienia. Seria będzie kontynuowana." aria-label={`Pomiń tylko to wystąpienie zadania ${task.title}`} onClick={() => onSkip(task.id)} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50">Pomiń</button>
-            <button type="button" onClick={() => onStopRecurrence(task.id)} className="rounded-full border border-amber-200 px-3 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50">Zakończ cykl</button>
+            <button type="button" title="Pominięcie dotyczy tylko tego wystąpienia. Seria będzie kontynuowana." aria-label={`Pomiń tylko to wystąpienie zadania ${task.title}`} onClick={() => onSkip(task.id)} className="min-w-0 rounded-full border border-slate-200 px-2 py-2 text-center text-[11px] font-medium leading-tight text-slate-600 hover:bg-slate-50 sm:px-3 sm:py-1 sm:text-xs">Pomiń</button>
+            <button type="button" onClick={() => onStopRecurrence(task.id)} className="min-w-0 rounded-full border border-amber-200 px-2 py-2 text-center text-[11px] font-medium leading-tight text-amber-700 hover:bg-amber-50 sm:px-3 sm:py-1 sm:text-xs">Zakończ cykl</button>
           </>}
         </div>}
       </div>
