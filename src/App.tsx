@@ -1,15 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { SignIn, SignUp, useAuth } from "@clerk/react";
-import { type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
-import CalendarPage from "./pages/CalendarPage";
-import DashboardPage from "./pages/DashboardPage";
-import ExpensesPage from "./pages/ExpensesPage";
 import AppLayout from "./components/layout/AppLayout";
 import AuthLayout from "./components/layout/AuthLayout";
 import FullPageLoader from "./components/layout/FullPageLoader";
-import HouseholdPage from "./pages/HouseholdPage";
-import SettingsPage from "./pages/SettingsPage";
 import PwaNotices from "./components/layout/PwaNotices";
 import { PwaProvider } from "./context/PwaProvider";
 
@@ -18,18 +13,28 @@ import { HouseholdProvider } from "./context/HouseholdContext/HouseholdProvider"
 import NotificationProvider from "./context/NotificationContext/NotificationProvider";
 import { TaskProvider } from "./context/TaskContext/TaskProvider";
 
+const CalendarPage = lazy(() => import("./pages/CalendarPage"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const ExpensesPage = lazy(() => import("./pages/ExpensesPage"));
+const HouseholdPage = lazy(() => import("./pages/HouseholdPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+
+function PageFallback({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<FullPageLoader message="Ładowanie widoku..." />}>{children}</Suspense>;
+}
+
 function AuthenticatedWorkspace() {
   const location = useLocation();
   return <HouseholdProvider><NotificationProvider><TaskProvider><TaskUIProvider>
     <Routes>
       <Route element={<AppLayout />}>
-        <Route path="/tasks" element={<DashboardPage />} />
-        <Route path="/calendar" element={<CalendarPage />} />
-        <Route path="/expenses" element={<ExpensesPage />} />
-        <Route path="/household" element={<HouseholdPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/onboarding" element={<HouseholdPage />} />
-        <Route path="/invitations/accept" element={<HouseholdPage />} />
+        <Route path="/tasks" element={<PageFallback><DashboardPage /></PageFallback>} />
+        <Route path="/calendar" element={<PageFallback><CalendarPage /></PageFallback>} />
+        <Route path="/expenses" element={<PageFallback><ExpensesPage /></PageFallback>} />
+        <Route path="/household" element={<PageFallback><HouseholdPage /></PageFallback>} />
+        <Route path="/settings" element={<PageFallback><SettingsPage /></PageFallback>} />
+        <Route path="/onboarding" element={<PageFallback><HouseholdPage /></PageFallback>} />
+        <Route path="/invitations/accept" element={<PageFallback><HouseholdPage /></PageFallback>} />
       </Route>
       <Route path="*" element={<Navigate to="/tasks" replace state={{ from: location }} />} />
     </Routes>

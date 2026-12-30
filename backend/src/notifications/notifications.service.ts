@@ -39,6 +39,11 @@ const TRUSTED_PUSH_HOSTS = new Set([
 ]);
 const MAX_ATTEMPTS = 5;
 const LEASE_MS = 60_000;
+const MIN_POLL_INTERVAL_MS = 5_000;
+const MAX_POLL_INTERVAL_MS = 60_000;
+const WAKE_DELAY_MS = 25;
+const CLEANUP_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const CLEANUP_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 function safeErrorCode(error: unknown): string {
   if (error && typeof error === 'object' && 'statusCode' in error) {
@@ -91,6 +96,9 @@ export function subscriptionBelongsTo(subscriptionUserId: string, recipientUserI
 export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(NotificationsService.name);
   private poller?: NodeJS.Timeout;
+  private pollInFlight?: Promise<void>;
+  private pollDelayMs = MIN_POLL_INTERVAL_MS;
+  private wakeRequested = false;
   private lastCleanup = 0;
   private readonly vapidPublicKey = process.env.VAPID_PUBLIC_KEY?.trim() ?? '';
   private readonly vapidPrivateKey = process.env.VAPID_PRIVATE_KEY?.trim() ?? '';
@@ -112,11 +120,14 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    if (this.configured) this.poller = setInterval(() => void this.drain().catch(() => this.logger.warn('Push queue polling failed.')), 5_000);
+    this.schedulePoll(this.pollDelayMs);
   }
 
-  onModuleDestroy() {
-    if (this.poller) clearInterval(this.poller);
+  async onModuleDestroy() {
+    if (this.poller) clearTimeout(this.poller);
+    await this.pollInFlight;
+    if (this.poller) clearTimeout(this.poller);
+    this.poller = undefined;
   }
 
   getPublicConfig() {
@@ -207,26 +218,36 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       id: randomUUID(), eventKey: `${eventKey}:${recipientUserId}`, category, recipientUserId, householdId, navigationPath,
       status: 'PENDING', attempts: 0, lastErrorCode: null, leaseUntil: null, sentAt: null,
     });
+    this.wakeWorker();
   }
 
   private async drain() {
+    const now = new Date().toISOString();
     const [pendingEvents, processingEvents] = await Promise.all([
-      this.prisma.db.orm.public.PushNotificationOutbox.where({ status: 'PENDING' }).all(),
-      this.prisma.db.orm.public.PushNotificationOutbox.where({ status: 'PROCESSING' }).all(),
+      this.prisma.db.orm.public.PushNotificationOutbox
+        .where({ status: 'PENDING' })
+        .where((event) => event.availableAt.lte(now))
+        .orderBy((event) => event.availableAt.asc())
+        .limit(20)
+        .all(),
+      this.prisma.db.orm.public.PushNotificationOutbox
+        .where({ status: 'PROCESSING' })
+        .where((event) => event.leaseUntil.lte(now))
+        .orderBy((event) => event.leaseUntil.asc())
+        .limit(20)
+        .all(),
     ]);
-    const now = Date.now();
-    const due = [
-      ...pendingEvents.filter((row) => new Date(row.availableAt).getTime() <= now),
-      ...processingEvents.filter((row) => row.leaseUntil !== null && new Date(row.leaseUntil).getTime() <= now),
-    ];
+    const due = [...pendingEvents, ...processingEvents];
     for (const event of due.slice(0, 20)) {
       try { await this.processEvent(event.id); }
       catch { this.logger.warn('A push outbox item could not be processed.'); }
     }
-    if (now - this.lastCleanup > 12 * 60 * 60 * 1000) {
-      this.lastCleanup = now;
+    const cleanupTime = Date.now();
+    if (cleanupTime - this.lastCleanup > CLEANUP_INTERVAL_MS) {
       await this.cleanupOldEvents();
+      this.lastCleanup = cleanupTime;
     }
+    return due.length;
   }
 
   private async processEvent(id: string) {
@@ -363,13 +384,62 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async cleanupOldEvents() {
-    const threshold = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    const [sent, failed] = await Promise.all([
-      this.prisma.db.orm.public.PushNotificationOutbox.where({ status: 'SENT' }).all(),
-      this.prisma.db.orm.public.PushNotificationOutbox.where({ status: 'FAILED' }).all(),
+    const cutoff = new Date(Date.now() - CLEANUP_RETENTION_MS).toISOString();
+    await Promise.all([
+      this.prisma.db.orm.public.PushNotificationOutbox
+        .where({ status: 'SENT' })
+        .where((event) => event.createdAt.lt(cutoff))
+        .deleteAll(),
+      this.prisma.db.orm.public.PushNotificationOutbox
+        .where({ status: 'FAILED' })
+        .where((event) => event.createdAt.lt(cutoff))
+        .deleteAll(),
     ]);
-    const rows = [...sent, ...failed];
-    for (const row of rows) if (new Date(row.createdAt).getTime() < threshold) await this.prisma.db.orm.public.PushNotificationOutbox.where({ id: row.id }).deleteFirst();
+  }
+
+  private schedulePoll(delayMs: number) {
+    if (!this.configured) return;
+    if (this.poller) clearTimeout(this.poller);
+    this.poller = setTimeout(() => {
+      this.poller = undefined;
+      const current = this.runPoll();
+      this.pollInFlight = current;
+      void current.finally(() => {
+        if (this.pollInFlight === current) this.pollInFlight = undefined;
+      });
+    }, delayMs);
+    this.poller.unref?.();
+  }
+
+  private async runPoll() {
+    let processed = 0;
+    let failed = false;
+    try {
+      processed = await this.drain();
+    } catch {
+      failed = true;
+      this.logger.warn('Push queue polling failed.');
+    }
+    if (this.wakeRequested) {
+      this.wakeRequested = false;
+      this.pollDelayMs = MIN_POLL_INTERVAL_MS;
+      this.schedulePoll(WAKE_DELAY_MS);
+      return;
+    }
+    this.pollDelayMs = failed || processed > 0
+      ? MIN_POLL_INTERVAL_MS
+      : Math.min(MAX_POLL_INTERVAL_MS, this.pollDelayMs * 2);
+    this.schedulePoll(this.pollDelayMs);
+  }
+
+  private wakeWorker() {
+    if (!this.configured) return;
+    this.pollDelayMs = MIN_POLL_INTERVAL_MS;
+    if (this.pollInFlight) {
+      this.wakeRequested = true;
+      return;
+    }
+    this.schedulePoll(WAKE_DELAY_MS);
   }
 
   private isUniqueViolation(error: unknown) {

@@ -47,7 +47,7 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
   }
 
   async syncAll() {
-    const series = await this.prisma.db.orm.public.TaskSeries.where({ active: true }).all();
+    const series = await this.prisma.db.orm.public.TaskSeries.where({ active: true, mode: 'FIXED_SCHEDULE' }).all();
     for (const row of series) {
       try { await this.syncSeries(row.id); }
       catch (error) { this.logger.error(`Could not sync task series ${row.id}`, error); }
@@ -55,7 +55,7 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
   }
 
   async syncHousehold(householdId: string) {
-    const series = await this.prisma.db.orm.public.TaskSeries.where({ householdId, active: true }).all();
+    const series = await this.prisma.db.orm.public.TaskSeries.where({ householdId, active: true, mode: 'FIXED_SCHEDULE' }).all();
     for (const row of series) {
       try { await this.syncSeries(row.id); }
       catch (error) { this.logger.error(`Could not sync task series ${row.id}`, error); }

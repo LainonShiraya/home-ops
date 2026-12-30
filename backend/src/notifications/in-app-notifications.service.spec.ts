@@ -40,4 +40,16 @@ describe('InAppNotificationsService', () => {
     await expect(service.createForEvent(prisma.db.orm, 'inactive', 'TASK_ASSIGNED', 'household-1', 'recipient-1', 'actor-1')).resolves.toBe(false);
     expect(create).not.toHaveBeenCalled();
   });
+
+  it('purges expired notifications with one server-side delete', async () => {
+    const deleteAll = vi.fn().mockResolvedValue(0);
+    const where = vi.fn(() => ({ deleteAll }));
+    const prisma = { db: { orm: { public: { Notification: { where } } } } } as unknown as PrismaService;
+    const service = new InAppNotificationsService(prisma);
+
+    await (service as unknown as { purgeExpired: () => Promise<void> }).purgeExpired();
+
+    expect(where).toHaveBeenCalledOnce();
+    expect(deleteAll).toHaveBeenCalledOnce();
+  });
 });

@@ -42,7 +42,10 @@ describe('NotificationsService', () => {
     vi.spyOn(service as unknown as { validateEndpoint: (endpoint: string) => Promise<void> }, 'validateEndpoint').mockResolvedValue(undefined);
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    await service.onModuleDestroy();
+    vi.restoreAllMocks();
+  });
 
   it('defaults every preference to opted out', async () => {
     await expect(service.getPreferences('user-1')).resolves.toEqual({
@@ -112,6 +115,65 @@ describe('NotificationsService', () => {
     expect(planDeliveryFailure({ statusCode: 410 }, 1, now)).toMatchObject({
       code: 'HTTP_410', removeSubscription: true, retry: false,
     });
+  });
+
+  it('limits each queue scan to due rows instead of loading the whole outbox', async () => {
+    const query = {
+      where: vi.fn(() => query),
+      orderBy: vi.fn(() => query),
+      limit: vi.fn(() => query),
+      all: vi.fn().mockResolvedValue([]),
+    };
+    const outbox = { where: vi.fn(() => query) };
+    const prisma = { db: { orm: { public: { PushNotificationOutbox: outbox } } } } as unknown as PrismaService;
+    const worker = new NotificationsService(prisma);
+    (worker as unknown as { lastCleanup: number }).lastCleanup = Date.now();
+
+    await (worker as unknown as { drain: () => Promise<number> }).drain();
+
+    expect(outbox.where).toHaveBeenCalledTimes(2);
+    expect(query.limit).toHaveBeenNthCalledWith(1, 20);
+    expect(query.limit).toHaveBeenNthCalledWith(2, 20);
+    expect(query.all).toHaveBeenCalledTimes(2);
+  });
+
+  it('backs off idle queue scans but wakes quickly after a transactional enqueue', async () => {
+    vi.useFakeTimers();
+    const worker = new NotificationsService({} as PrismaService);
+    (worker as unknown as { configured: boolean }).configured = true;
+    const drain = vi.spyOn(worker as unknown as { drain: () => Promise<number> }, 'drain').mockResolvedValue(0);
+
+    try {
+      worker.onModuleInit();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(drain).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(drain).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(drain).toHaveBeenCalledTimes(2);
+
+      (worker as unknown as { wakeWorker: () => void }).wakeWorker();
+      await vi.advanceTimersByTimeAsync(25);
+      expect(drain).toHaveBeenCalledTimes(3);
+    } finally {
+      await worker.onModuleDestroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('cleans retained outbox rows with bounded server-side deletes', async () => {
+    const query = {
+      where: vi.fn(() => query),
+      deleteAll: vi.fn().mockResolvedValue(0),
+    };
+    const outbox = { where: vi.fn(() => query) };
+    const prisma = { db: { orm: { public: { PushNotificationOutbox: outbox } } } } as unknown as PrismaService;
+    const worker = new NotificationsService(prisma);
+
+    await (worker as unknown as { cleanupOldEvents: () => Promise<void> }).cleanupOldEvents();
+
+    expect(query.deleteAll).toHaveBeenCalledTimes(2);
+    expect(query.all).toBeUndefined();
   });
 
   it('refuses queued deliveries after a browser endpoint is reassigned to another account', () => {

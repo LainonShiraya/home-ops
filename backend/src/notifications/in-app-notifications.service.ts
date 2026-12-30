@@ -190,12 +190,9 @@ export class InAppNotificationsService implements OnModuleInit, OnModuleDestroy 
 
   private async purgeExpired() {
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
-    const expired = await this.prisma.db.orm.public.Notification
+    await this.prisma.db.orm.public.Notification
       .where((notification) => notification.createdAt.lt(cutoff))
-      .all();
-    for (const notification of expired) {
-      await this.prisma.db.orm.public.Notification.where({ id: notification.id }).deleteFirst();
-    }
+      .deleteAll();
   }
 
   private parseLimit(rawLimit?: string) {

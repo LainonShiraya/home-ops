@@ -5,6 +5,7 @@ import { AppModule } from './app.module.js';
 import { ValidationPipe } from '@nestjs/common';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+  app.enableShutdownHooks();
   app.useBodyParser('json', { limit: '32kb' });
   const express = app.getHttpAdapter().getInstance();
   express.disable('x-powered-by');

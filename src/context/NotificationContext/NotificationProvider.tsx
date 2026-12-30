@@ -17,6 +17,8 @@ export default function NotificationProvider({ children }: { children: ReactNode
 function NotificationStateProvider({ children, owner }: { children: ReactNode; owner: string | null }) {
   const { getToken, isLoaded } = useAuth();
   const ownerRef = useRef(owner);
+  const refreshInFlight = useRef(false);
+  const refreshPending = useRef(false);
   const isSignedIn = owner !== null;
   const userId = owner;
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -35,21 +37,31 @@ function NotificationStateProvider({ children, owner }: { children: ReactNode; o
       setError(null);
       return;
     }
+    if (refreshInFlight.current) {
+      refreshPending.current = true;
+      return;
+    }
+    refreshInFlight.current = true;
     const owner = userId;
     setLoading(true);
     setError(null);
     try {
-      const [page, count] = await Promise.all([
-        apiRequest<NotificationPage>(getToken, `/notifications?limit=${PAGE_SIZE}`),
-        apiRequest<{ unreadCount: number }>(getToken, '/notifications/unread-count'),
-      ]);
-      if (ownerRef.current !== owner) return;
-      setNotifications(page.notifications);
-      setUnreadCount(count.unreadCount);
-      setNextCursor(page.nextCursor);
+      do {
+        refreshPending.current = false;
+        const [page, count] = await Promise.all([
+          apiRequest<NotificationPage>(getToken, `/notifications?limit=${PAGE_SIZE}`),
+          apiRequest<{ unreadCount: number }>(getToken, '/notifications/unread-count'),
+        ]);
+        if (ownerRef.current !== owner) return;
+        setNotifications(page.notifications);
+        setUnreadCount(count.unreadCount);
+        setNextCursor(page.nextCursor);
+      } while (refreshPending.current);
     } catch (requestError) {
       if (ownerRef.current === owner) setError(getApiErrorMessage(requestError, 'Nie udało się pobrać powiadomień.'));
     } finally {
+      refreshInFlight.current = false;
+      refreshPending.current = false;
       if (ownerRef.current === owner) setLoading(false);
     }
   }, [getToken, isLoaded, isSignedIn, userId]);

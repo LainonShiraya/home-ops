@@ -15,6 +15,8 @@ const appHeader = await readFile(new URL('../src/components/layout/AppHeader.tsx
 const appLayout = await readFile(new URL('../src/components/layout/AppLayout.tsx', import.meta.url), 'utf8');
 const taskCard = await readFile(new URL('../src/components/tasks/TaskCard.tsx', import.meta.url), 'utf8');
 const householdProvider = await readFile(new URL('../src/context/HouseholdContext/HouseholdProvider.tsx', import.meta.url), 'utf8');
+const notificationProvider = await readFile(new URL('../src/context/NotificationContext/NotificationProvider.tsx', import.meta.url), 'utf8');
+const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
 test('build emits a standalone HomeOps manifest with valid install icons', async () => {
   assert.equal(manifest.name, 'HomeOps');
@@ -65,6 +67,20 @@ test('real API startup removes only stale MSW registrations before rendering PWA
 test('household state is discarded when the signed-in Clerk account changes', () => {
   assert.match(householdProvider, /const owner = isLoaded && isSignedIn \? userId \?\? null : null/);
   assert.match(householdProvider, /HouseholdStateProvider key=\{owner \?\? 'signed-out'\}/);
+});
+
+test('notification refresh triggers are coalesced without dropping a later refresh', () => {
+  assert.match(notificationProvider, /refreshInFlight\.current/);
+  assert.match(notificationProvider, /refreshPending\.current = true/);
+  assert.match(notificationProvider, /while \(refreshPending\.current\)/);
+});
+
+test('authenticated pages load as route-level chunks inside the persistent app layout', () => {
+  for (const page of ['CalendarPage', 'DashboardPage', 'ExpensesPage', 'HouseholdPage', 'SettingsPage']) {
+    assert.match(app, new RegExp(`const ${page} = lazy\\(\\(\\) => import\\(`));
+  }
+  assert.match(app, /<Route element=\{<AppLayout \/>\}>/);
+  assert.match(app, /PageFallback/);
 });
 
 test('notification panel is viewport-bounded without global horizontal clipping', () => {
