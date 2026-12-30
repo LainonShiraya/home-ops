@@ -1,0 +1,236 @@
+[
+  {
+    "id": "column.public.Household.timeZone",
+    "label": "Add column \"timeZone\" to \"Household\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "timeZone",
+        "table": "Household"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"timeZone\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Household",
+          "timeZone"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"timeZone\" on \"Household\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"timeZone\"",
+        "sql": "ALTER TABLE \"public\".\"Household\" ADD COLUMN \"timeZone\" text DEFAULT 'Europe/Warsaw' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"timeZone\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Household",
+          "timeZone"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"timeZone\" on \"Household\""
+        }
+      },
+      {
+        "description": "verify column \"timeZone\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Household",
+          "timeZone",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"timeZone\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Household",
+          "timeZone",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Task.dueTime",
+    "label": "Add column \"dueTime\" to \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "dueTime",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"dueTime\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueTime"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"dueTime\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"dueTime\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD COLUMN \"dueTime\" time"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"dueTime\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueTime"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"dueTime\" on \"Task\""
+        }
+      },
+      {
+        "description": "verify column \"dueTime\" has type \"time without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueTime",
+          "time without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterType.Task.dueDate",
+    "label": "Alter type of \"Task\".\"dueDate\" to date",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "dueDate",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"dueDate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueDate"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"dueDate\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"dueDate\" to date",
+        "sql": "ALTER TABLE \"public\".\"Task\" ALTER COLUMN \"dueDate\" TYPE date USING (\"dueDate\" AT TIME ZONE 'Europe/Warsaw')::date",
+        "meta": {
+          "convertedColumn": {
+            "table": "Task",
+            "column": "dueDate",
+            "by": "conversion"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"dueDate\" has type \"date\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueDate",
+          "date"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterNullability.dropNotNull.Task.dueDate",
+    "label": "Drop NOT NULL on \"Task\".\"dueDate\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "dueDate",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"dueDate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueDate"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"dueDate\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"dueDate\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ALTER COLUMN \"dueDate\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"dueDate\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "dueDate",
+          "YES"
+        ]
+      }
+    ]
+  }
+]

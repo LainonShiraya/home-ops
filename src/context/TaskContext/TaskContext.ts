@@ -9,6 +9,9 @@ export type TaskContextValue = {
   createTask: (input: TaskInput) => Promise<void>;
   updateTask: (taskId: string, input: TaskInput) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
+  skipTask: (taskId: string) => Promise<void>;
+  restoreSkippedTask: (taskId: string) => Promise<void>;
+  stopRecurrence: (taskId: string) => Promise<void>;
   toggleTaskStatus: (taskId: string) => Promise<void>;
 };
 

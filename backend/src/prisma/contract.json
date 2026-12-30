@@ -36,8 +36,20 @@
       "model": "Task",
       "namespace": "public"
     },
+    "TaskAssignment": {
+      "model": "TaskAssignment",
+      "namespace": "public"
+    },
     "TaskCompletion": {
       "model": "TaskCompletion",
+      "namespace": "public"
+    },
+    "TaskCompletionAward": {
+      "model": "TaskCompletionAward",
+      "namespace": "public"
+    },
+    "TaskSeries": {
+      "model": "TaskSeries",
       "namespace": "public"
     },
     "User": {
@@ -171,6 +183,19 @@
               }
             ]
           },
+          "TaskRecurrenceMode": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "FIXED_SCHEDULE",
+                "value": "FIXED_SCHEDULE"
+              },
+              {
+                "name": "AFTER_COMPLETION",
+                "value": "AFTER_COMPLETION"
+              }
+            ]
+          },
           "TaskRepetition": {
             "codecId": "pg/text@1",
             "members": [
@@ -228,6 +253,13 @@
                 }
               },
               "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "timeZone": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
@@ -318,6 +350,21 @@
                   "namespace": "public"
                 }
               },
+              "taskSeries": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskSeries",
+                  "namespace": "public"
+                }
+              },
               "tasks": {
                 "cardinality": "1:N",
                 "on": {
@@ -359,6 +406,9 @@
                 },
                 "name": {
                   "column": "name"
+                },
+                "timeZone": {
+                  "column": "timeZone"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -701,6 +751,23 @@
                   "namespace": "public"
                 }
               },
+              "createdTaskSeries": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "createdBy"
+                  ]
+                },
+                "to": {
+                  "model": "TaskSeries",
+                  "namespace": "public"
+                }
+              },
               "createdTasks": {
                 "cardinality": "1:N",
                 "on": {
@@ -799,6 +866,40 @@
                 },
                 "to": {
                   "model": "RewardRedemption",
+                  "namespace": "public"
+                }
+              },
+              "taskAssignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskAssignment",
+                  "namespace": "public"
+                }
+              },
+              "taskCompletionAwards": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskCompletionAward",
                   "namespace": "public"
                 }
               },
@@ -1611,6 +1712,13 @@
                   "kind": "scalar"
                 }
               },
+              "createdAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
               "createdBy": {
                 "nullable": false,
                 "type": {
@@ -1618,10 +1726,24 @@
                   "kind": "scalar"
                 }
               },
-              "dueDate": {
-                "nullable": false,
+              "description": {
+                "nullable": true,
                 "type": {
-                  "codecId": "pg/timestamptz-string@1",
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "dueDate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "dueTime": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/time-string@1",
                   "kind": "scalar"
                 }
               },
@@ -1636,6 +1758,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "occurrenceDate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/date-string@1",
                   "kind": "scalar"
                 }
               },
@@ -1677,6 +1806,20 @@
                   "entityName": "TaskRepetition",
                   "namespaceId": "public",
                   "plane": "domain"
+                }
+              },
+              "seriesId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "skippedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
                 }
               },
               "status": {
@@ -1732,6 +1875,23 @@
                 },
                 "to": {
                   "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "assignments": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "taskId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskAssignment",
                   "namespace": "public"
                 }
               },
@@ -1819,6 +1979,41 @@
                   "model": "HouseholdMember",
                   "namespace": "public"
                 }
+              },
+              "series": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "seriesId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "TaskSeries",
+                  "namespace": "public"
+                }
+              },
+              "templateForSeries": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "templateTaskId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskSeries",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -1829,17 +2024,29 @@
                 "category": {
                   "column": "category"
                 },
+                "createdAt": {
+                  "column": "createdAt"
+                },
                 "createdBy": {
                   "column": "createdBy"
                 },
+                "description": {
+                  "column": "description"
+                },
                 "dueDate": {
                   "column": "dueDate"
+                },
+                "dueTime": {
+                  "column": "dueTime"
                 },
                 "householdId": {
                   "column": "householdId"
                 },
                 "id": {
                   "column": "id"
+                },
+                "occurrenceDate": {
+                  "column": "occurrenceDate"
                 },
                 "pointsAwarded": {
                   "column": "pointsAwarded"
@@ -1853,6 +2060,12 @@
                 "repetition": {
                   "column": "repetition"
                 },
+                "seriesId": {
+                  "column": "seriesId"
+                },
+                "skippedAt": {
+                  "column": "skippedAt"
+                },
                 "status": {
                   "column": "status"
                 },
@@ -1862,6 +2075,114 @@
               },
               "namespaceId": "public",
               "table": "Task"
+            }
+          },
+          "TaskAssignment": {
+            "fields": {
+              "assignedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "taskId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "member": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "task": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "taskId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "assignedAt": {
+                  "column": "assignedAt"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "taskId": {
+                  "column": "taskId"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskAssignment"
             }
           },
           "TaskCompletion": {
@@ -1976,6 +2297,23 @@
                 },
                 "to": {
                   "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "awardShares": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "taskCompletionId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskCompletionAward",
                   "namespace": "public"
                 }
               },
@@ -2121,6 +2459,350 @@
               },
               "namespaceId": "public",
               "table": "TaskCompletion"
+            }
+          },
+          "TaskCompletionAward": {
+            "fields": {
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "pointsAwarded": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "taskCompletionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "completion": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "taskCompletionId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "TaskCompletion",
+                  "namespace": "public"
+                }
+              },
+              "recipient": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "pointsAwarded": {
+                  "column": "pointsAwarded"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "taskCompletionId": {
+                  "column": "taskCompletionId"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskCompletionAward"
+            }
+          },
+          "TaskSeries": {
+            "fields": {
+              "active": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "anchorDate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "anchorDay": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdBy": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "frequency": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "TaskRepetition",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "interval": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "mode": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "TaskRecurrenceMode",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "nextOccurrenceDate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "templateTaskId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "weekdays": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "creatorMembership": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "createdBy"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "household": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Household",
+                  "namespace": "public"
+                }
+              },
+              "tasks": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "seriesId"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              },
+              "templateTask": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "templateTaskId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "active": {
+                  "column": "active"
+                },
+                "anchorDate": {
+                  "column": "anchorDate"
+                },
+                "anchorDay": {
+                  "column": "anchorDay"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdBy": {
+                  "column": "createdBy"
+                },
+                "frequency": {
+                  "column": "frequency"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "interval": {
+                  "column": "interval"
+                },
+                "mode": {
+                  "column": "mode"
+                },
+                "nextOccurrenceDate": {
+                  "column": "nextOccurrenceDate"
+                },
+                "templateTaskId": {
+                  "column": "templateTaskId"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "weekdays": {
+                  "column": "weekdays"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskSeries"
             }
           },
           "User": {
@@ -2522,6 +3204,15 @@
                 "name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": false
+                },
+                "timeZone": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "Europe/Warsaw"
+                  },
                   "nullable": false
                 },
                 "updatedAt": {
@@ -3364,6 +4055,7 @@
                 {
                   "columns": [
                     "taskCompletionId",
+                    "userId",
                     "type"
                   ]
                 }
@@ -3856,15 +4548,30 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
                 "createdBy": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "description": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "dueDate": {
-                  "codecId": "pg/timestamptz-string@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": false
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": true
+                },
+                "dueTime": {
+                  "codecId": "pg/time-string@1",
+                  "dataType": "pg/time",
+                  "nullable": true
                 },
                 "householdId": {
                   "codecId": "pg/text@1",
@@ -3875,6 +4582,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "occurrenceDate": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": true
                 },
                 "pointsAwarded": {
                   "codecId": "pg/int4@1",
@@ -3919,6 +4631,16 @@
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "seriesId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "skippedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -4064,6 +4786,28 @@
                     "namespaceId": "public",
                     "tableName": "HouseholdMember"
                   }
+                },
+                {
+                  "index": {
+                    "name": "Task_householdId_seriesId_idx_15ca1608"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "seriesId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskSeries"
+                  }
                 }
               ],
               "indexes": [
@@ -4117,6 +4861,15 @@
                   "name": "Task_householdId_pointsAwardedTo_idx_ceab2bae",
                   "prefix": "Task_householdId_pointsAwardedTo_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "seriesId"
+                  ],
+                  "name": "Task_householdId_seriesId_idx_15ca1608",
+                  "prefix": "Task_householdId_seriesId_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -4129,6 +4882,144 @@
                   "columns": [
                     "householdId",
                     "id"
+                  ]
+                },
+                {
+                  "columns": [
+                    "seriesId",
+                    "occurrenceDate"
+                  ]
+                }
+              ]
+            },
+            "TaskAssignment": {
+              "checks": [
+                {
+                  "expression": "\"position\" >= 0",
+                  "name": "TaskAssignment_position_nonnegative_f43e8efc",
+                  "prefix": "TaskAssignment_position_nonnegative"
+                }
+              ],
+              "columns": {
+                "assignedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "taskId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskAssignment_householdId_taskId_idx_60311162"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "taskId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskAssignment"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskAssignment_householdId_userId_idx_b576ce14"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskAssignment"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId"
+                  ],
+                  "name": "TaskAssignment_householdId_taskId_idx_60311162",
+                  "prefix": "TaskAssignment_householdId_taskId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "name": "TaskAssignment_householdId_userId_idx_b576ce14",
+                  "prefix": "TaskAssignment_householdId_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId",
+                    "position"
+                  ]
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId",
+                    "userId"
                   ]
                 }
               ]
@@ -4463,6 +5354,412 @@
                 }
               ]
             },
+            "TaskCompletionAward": {
+              "checks": [
+                {
+                  "expression": "\"pointsAwarded\" >= 0",
+                  "name": "TaskCompletionAward_points_nonnegative_654c1e67",
+                  "prefix": "TaskCompletionAward_points_nonnegative"
+                },
+                {
+                  "expression": "\"position\" >= 0",
+                  "name": "TaskCompletionAward_position_nonnegative_f43e8efc",
+                  "prefix": "TaskCompletionAward_position_nonnegative"
+                }
+              ],
+              "columns": {
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "pointsAwarded": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "taskCompletionId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskCompletionAward_householdId_taskCompletionId_idx_59260f82"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "taskCompletionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskCompletionAward"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskCompletion"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskCompletionAward_householdId_userId_idx_b576ce14"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskCompletionAward"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskCompletionId"
+                  ],
+                  "name": "TaskCompletionAward_householdId_taskCompletionId_idx_59260f82",
+                  "prefix": "TaskCompletionAward_householdId_taskCompletionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "name": "TaskCompletionAward_householdId_userId_idx_b576ce14",
+                  "prefix": "TaskCompletionAward_householdId_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskCompletionId",
+                    "position"
+                  ]
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "taskCompletionId",
+                    "userId"
+                  ]
+                }
+              ]
+            },
+            "TaskSeries": {
+              "checks": [
+                {
+                  "expression": "\"anchorDay\" IS NULL OR (\"anchorDay\" >= 1 AND \"anchorDay\" <= 31)",
+                  "name": "TaskSeries_anchorDay_valid_5c2e3a1b",
+                  "prefix": "TaskSeries_anchorDay_valid"
+                },
+                {
+                  "expression": "\"frequency\" IN ('NONE', 'DAILY', 'WEEKLY', 'MONTHLY')",
+                  "name": "TaskSeries_frequency_check_14af01f6",
+                  "prefix": "TaskSeries_frequency_check"
+                },
+                {
+                  "expression": "\"frequency\" <> 'NONE'",
+                  "name": "TaskSeries_frequency_non_none_93853265",
+                  "prefix": "TaskSeries_frequency_non_none"
+                },
+                {
+                  "expression": "\"interval\" >= 1 AND \"interval\" <= 365",
+                  "name": "TaskSeries_interval_valid_7a200ae6",
+                  "prefix": "TaskSeries_interval_valid"
+                },
+                {
+                  "expression": "\"mode\" IN ('FIXED_SCHEDULE', 'AFTER_COMPLETION')",
+                  "name": "TaskSeries_mode_check_22bb6dbd",
+                  "prefix": "TaskSeries_mode_check"
+                },
+                {
+                  "expression": "array_position(\"weekdays\", NULL) IS NULL",
+                  "name": "TaskSeries_weekdays_elem_not_null_08b1e3ec",
+                  "prefix": "TaskSeries_weekdays_elem_not_null"
+                },
+                {
+                  "expression": "cardinality(\"weekdays\") <= 7",
+                  "name": "TaskSeries_weekdays_max_7b465e46",
+                  "prefix": "TaskSeries_weekdays_max"
+                },
+                {
+                  "expression": "cardinality(\"weekdays\") = 0 OR (\"frequency\" = 'WEEKLY' AND \"mode\" = 'FIXED_SCHEDULE')",
+                  "name": "TaskSeries_weekdays_mode_db254a71",
+                  "prefix": "TaskSeries_weekdays_mode"
+                },
+                {
+                  "expression": "0 <= ALL(\"weekdays\") AND 6 >= ALL(\"weekdays\")",
+                  "name": "TaskSeries_weekdays_range_3943ecd3",
+                  "prefix": "TaskSeries_weekdays_range"
+                }
+              ],
+              "columns": {
+                "active": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "anchorDate": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": true
+                },
+                "anchorDay": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "createdBy": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "frequency": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "TaskRepetition",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "interval": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "mode": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "FIXED_SCHEDULE"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "TaskRecurrenceMode",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "nextOccurrenceDate": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": true
+                },
+                "templateTaskId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false
+                },
+                "weekdays": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskSeries_householdId_createdBy_idx_e5d49d58"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "createdBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskSeries"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskSeries_householdId_idx_fb33d798"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskSeries"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Household"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskSeries_householdId_templateTaskId_idx_9f481e60"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "templateTaskId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskSeries"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "active",
+                    "nextOccurrenceDate"
+                  ],
+                  "name": "TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf",
+                  "prefix": "TaskSeries_householdId_active_nextOccurrenceDate_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "createdBy"
+                  ],
+                  "name": "TaskSeries_householdId_createdBy_idx_e5d49d58",
+                  "prefix": "TaskSeries_householdId_createdBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId"
+                  ],
+                  "name": "TaskSeries_householdId_idx_fb33d798",
+                  "prefix": "TaskSeries_householdId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "templateTaskId"
+                  ],
+                  "name": "TaskSeries_householdId_templateTaskId_idx_9f481e60",
+                  "prefix": "TaskSeries_householdId_templateTaskId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "id"
+                  ]
+                }
+              ]
+            },
             "User": {
               "columns": {
                 "clerkId": {
@@ -4657,6 +5954,13 @@
                 "HIGH"
               ]
             },
+            "TaskRecurrenceMode": {
+              "kind": "valueSet",
+              "values": [
+                "FIXED_SCHEDULE",
+                "AFTER_COMPLETION"
+              ]
+            },
             "TaskRepetition": {
               "kind": "valueSet",
               "values": [
@@ -4680,10 +5984,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1a437fbe7f7c4e4d301f3696b0559008aa6de1668c20ef893a5ae679224db1ce"
+    "storageHash": "964498e6f7ebb2a44c936a2093d574ca523e92b9d0adca9a654eea70e02ea1aa"
   },
   "execution": {
-    "executionHash": "c15e5492d7f3bb61d9773d3e17d8aa98e1ffb8e391a49a2e7bdc8bc44d5c9884",
+    "executionHash": "1d4632670cf87755cbb25db510d7cdbe68794e605ad863bc59cac3269ce91cd9",
     "mutations": {
       "defaults": [
         {
@@ -4708,6 +6012,21 @@
           },
           "ref": {
             "entry": "HouseholdMember",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestamptzStringNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestamptzStringNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "TaskSeries",
             "field": "updatedAt",
             "namespace": "public"
           }

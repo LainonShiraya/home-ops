@@ -62,6 +62,7 @@ function TaskModal({
       <div
         className="
           w-full
+          max-h-[calc(100dvh-2rem)] overflow-y-auto
           rounded-t-3xl
           bg-white
           p-6
@@ -76,7 +77,7 @@ function TaskModal({
             id="task-modal-title"
             className="text-xl font-semibold text-slate-900"
           >
-            Nowe zadanie
+            {initialValues ? "Edytuj zadanie" : "Nowe zadanie"}
           </h2>
 
           <button

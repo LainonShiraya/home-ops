@@ -5,8 +5,13 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
+  IsArray,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsUUID,
   Min,
+  Max,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -25,14 +30,50 @@ export class CreateTaskDto {
   @IsIn(['LOW', 'MEDIUM', 'HIGH'])
   priority!: 'LOW' | 'MEDIUM' | 'HIGH';
 
+  @IsOptional()
+  @IsString()
+  description?: string | null;
+
+  @IsOptional()
   @IsIn(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'])
-  repetition!: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  repetition?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
-  @IsDateString()
-  dueDate!: string;
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  recurrenceInterval?: number;
 
+  @IsOptional()
+  @IsIn(['FIXED_SCHEDULE', 'AFTER_COMPLETION'])
+  recurrenceMode?: 'FIXED_SCHEDULE' | 'AFTER_COMPLETION';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  recurrenceWeekdays?: number[];
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  dueDate?: string | null;
+
+  @IsOptional()
+  @Matches(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+  dueTime?: string | null;
+
+  @IsOptional()
   @IsUUID()
-  assigneeId!: string;
+  assigneeId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  assigneeIds?: string[];
 
   @IsOptional()
   @IsInt()

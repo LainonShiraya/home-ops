@@ -1,0 +1,874 @@
+[
+  {
+    "id": "table.TaskSeries",
+    "label": "Create table \"TaskSeries\"",
+    "summary": "Creates table \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"TaskSeries\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"TaskSeries\"",
+        "sql": "CREATE TABLE \"public\".\"TaskSeries\" (\n  \"active\" bool DEFAULT true NOT NULL,\n  \"anchorDate\" date,\n  \"anchorDay\" int4,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdBy\" text NOT NULL,\n  \"frequency\" text NOT NULL,\n  \"householdId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"interval\" int4 DEFAULT 1 NOT NULL,\n  \"mode\" text DEFAULT 'FIXED_SCHEDULE' NOT NULL,\n  \"nextOccurrenceDate\" date,\n  \"templateTaskId\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"weekdays\" int4[] DEFAULT '{}' NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"TaskSeries_anchorDay_valid_5c2e3a1b\" CHECK (\"anchorDay\" IS NULL OR (\"anchorDay\" >= 1 AND \"anchorDay\" <= 31)),\n  CONSTRAINT \"TaskSeries_frequency_check_14af01f6\" CHECK (\"frequency\" IN ('NONE', 'DAILY', 'WEEKLY', 'MONTHLY')),\n  CONSTRAINT \"TaskSeries_frequency_non_none_93853265\" CHECK (\"frequency\" <> 'NONE'),\n  CONSTRAINT \"TaskSeries_interval_valid_7a200ae6\" CHECK (\"interval\" >= 1 AND \"interval\" <= 365),\n  CONSTRAINT \"TaskSeries_mode_check_22bb6dbd\" CHECK (\"mode\" IN ('FIXED_SCHEDULE', 'AFTER_COMPLETION')),\n  CONSTRAINT \"TaskSeries_weekdays_elem_not_null_08b1e3ec\" CHECK (array_position(\"weekdays\", NULL) IS NULL),\n  CONSTRAINT \"TaskSeries_weekdays_max_7b465e46\" CHECK (cardinality(\"weekdays\") <= 7),\n  CONSTRAINT \"TaskSeries_weekdays_mode_db254a71\" CHECK (cardinality(\"weekdays\") = 0 OR (\"frequency\" = 'WEEKLY' AND \"mode\" = 'FIXED_SCHEDULE')),\n  CONSTRAINT \"TaskSeries_weekdays_range_3943ecd3\" CHECK (0 <= ALL(\"weekdays\") AND 6 >= ALL(\"weekdays\"))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"TaskSeries\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"TaskSeries\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Task.description",
+    "label": "Add column \"description\" to \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "description",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"description\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "description"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"description\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"description\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD COLUMN \"description\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"description\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "description"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"description\" on \"Task\""
+        }
+      },
+      {
+        "description": "verify column \"description\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "description",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Task.occurrenceDate",
+    "label": "Add column \"occurrenceDate\" to \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "occurrenceDate",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"occurrenceDate\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "occurrenceDate"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"occurrenceDate\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"occurrenceDate\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD COLUMN \"occurrenceDate\" date"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"occurrenceDate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "occurrenceDate"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"occurrenceDate\" on \"Task\""
+        }
+      },
+      {
+        "description": "verify column \"occurrenceDate\" has type \"date\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "occurrenceDate",
+          "date"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Task.seriesId",
+    "label": "Add column \"seriesId\" to \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "seriesId",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"seriesId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "seriesId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"seriesId\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"seriesId\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD COLUMN \"seriesId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"seriesId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "seriesId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"seriesId\" on \"Task\""
+        }
+      },
+      {
+        "description": "verify column \"seriesId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "seriesId",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Task.skippedAt",
+    "label": "Add column \"skippedAt\" to \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "skippedAt",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"skippedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "skippedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"skippedAt\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"skippedAt\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD COLUMN \"skippedAt\" timestamptz"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"skippedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "skippedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"skippedAt\" on \"Task\""
+        }
+      },
+      {
+        "description": "verify column \"skippedAt\" has type \"timestamp with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Task",
+          "skippedAt",
+          "timestamp with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Task.Task_seriesId_occurrenceDate_key",
+    "label": "Add unique constraint on \"Task\" (seriesId, occurrenceDate)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Task_seriesId_occurrenceDate_key",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Task_seriesId_occurrenceDate_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Task_seriesId_occurrenceDate_key",
+          "public",
+          "\"public\".\"Task\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Task_seriesId_occurrenceDate_key\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Task_seriesId_occurrenceDate_key\"",
+        "sql": "ALTER TABLE \"public\".\"Task\" ADD CONSTRAINT \"Task_seriesId_occurrenceDate_key\" UNIQUE (\"seriesId\", \"occurrenceDate\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Task_seriesId_occurrenceDate_key\" exists on (seriesId, occurrenceDate)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Task_seriesId_occurrenceDate_key",
+          "public",
+          "\"public\".\"Task\"",
+          "u",
+          "[\"seriesId\",\"occurrenceDate\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.TaskSeries.TaskSeries_householdId_id_key",
+    "label": "Add unique constraint on \"TaskSeries\" (householdId, id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "TaskSeries_householdId_id_key",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"TaskSeries_householdId_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_id_key",
+          "public",
+          "\"public\".\"TaskSeries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"TaskSeries_householdId_id_key\" on \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"TaskSeries_householdId_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeries\" ADD CONSTRAINT \"TaskSeries_householdId_id_key\" UNIQUE (\"householdId\", \"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"TaskSeries_householdId_id_key\" exists on (householdId, id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_id_key",
+          "public",
+          "\"public\".\"TaskSeries\"",
+          "u",
+          "[\"householdId\",\"id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Task.Task_householdId_seriesId_idx_15ca1608",
+    "label": "Create index \"Task_householdId_seriesId_idx_15ca1608\" on \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Task_householdId_seriesId_idx_15ca1608",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Task_householdId_seriesId_idx_15ca1608\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Task_householdId_seriesId_idx_15ca1608\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Task_householdId_seriesId_idx_15ca1608\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Task_householdId_seriesId_idx_15ca1608\"",
+        "sql": "CREATE INDEX \"Task_householdId_seriesId_idx_15ca1608\" ON \"public\".\"Task\" (\"householdId\", \"seriesId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Task_householdId_seriesId_idx_15ca1608\" exists on \"Task\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Task_householdId_seriesId_idx_15ca1608\"",
+          "i",
+          "I",
+          "\"public\".\"Task\"",
+          "btree",
+          "[\"householdId\",\"seriesId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskSeries.TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf",
+    "label": "Create index \"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\"",
+        "sql": "CREATE INDEX \"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\" ON \"public\".\"TaskSeries\" (\"householdId\", \"active\", \"nextOccurrenceDate\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\" exists on \"TaskSeries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf\"",
+          "i",
+          "I",
+          "\"public\".\"TaskSeries\"",
+          "btree",
+          "[\"householdId\",\"active\",\"nextOccurrenceDate\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskSeries.TaskSeries_householdId_createdBy_idx_e5d49d58",
+    "label": "Create index \"TaskSeries_householdId_createdBy_idx_e5d49d58\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskSeries_householdId_createdBy_idx_e5d49d58",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskSeries_householdId_createdBy_idx_e5d49d58\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_createdBy_idx_e5d49d58\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskSeries_householdId_createdBy_idx_e5d49d58\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskSeries_householdId_createdBy_idx_e5d49d58\"",
+        "sql": "CREATE INDEX \"TaskSeries_householdId_createdBy_idx_e5d49d58\" ON \"public\".\"TaskSeries\" (\"householdId\", \"createdBy\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskSeries_householdId_createdBy_idx_e5d49d58\" exists on \"TaskSeries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_createdBy_idx_e5d49d58\"",
+          "i",
+          "I",
+          "\"public\".\"TaskSeries\"",
+          "btree",
+          "[\"householdId\",\"createdBy\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskSeries.TaskSeries_householdId_idx_fb33d798",
+    "label": "Create index \"TaskSeries_householdId_idx_fb33d798\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskSeries_householdId_idx_fb33d798",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskSeries_householdId_idx_fb33d798\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_idx_fb33d798\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskSeries_householdId_idx_fb33d798\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskSeries_householdId_idx_fb33d798\"",
+        "sql": "CREATE INDEX \"TaskSeries_householdId_idx_fb33d798\" ON \"public\".\"TaskSeries\" (\"householdId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskSeries_householdId_idx_fb33d798\" exists on \"TaskSeries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_idx_fb33d798\"",
+          "i",
+          "I",
+          "\"public\".\"TaskSeries\"",
+          "btree",
+          "[\"householdId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskSeries.TaskSeries_householdId_templateTaskId_idx_9f481e60",
+    "label": "Create index \"TaskSeries_householdId_templateTaskId_idx_9f481e60\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskSeries_householdId_templateTaskId_idx_9f481e60",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskSeries_householdId_templateTaskId_idx_9f481e60\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_templateTaskId_idx_9f481e60\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskSeries_householdId_templateTaskId_idx_9f481e60\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskSeries_householdId_templateTaskId_idx_9f481e60\"",
+        "sql": "CREATE INDEX \"TaskSeries_householdId_templateTaskId_idx_9f481e60\" ON \"public\".\"TaskSeries\" (\"householdId\", \"templateTaskId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskSeries_householdId_templateTaskId_idx_9f481e60\" exists on \"TaskSeries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeries_householdId_templateTaskId_idx_9f481e60\"",
+          "i",
+          "I",
+          "\"public\".\"TaskSeries\"",
+          "btree",
+          "[\"householdId\",\"templateTaskId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskSeries.TaskSeries_householdId_createdBy_fkey",
+    "label": "Add foreign key \"TaskSeries_householdId_createdBy_fkey\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskSeries_householdId_createdBy_fkey",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskSeries_householdId_createdBy_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_createdBy_fkey",
+          "public",
+          "\"public\".\"TaskSeries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskSeries_householdId_createdBy_fkey\" on \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskSeries_householdId_createdBy_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeries\"\nADD CONSTRAINT \"TaskSeries_householdId_createdBy_fkey\"\nFOREIGN KEY (\"householdId\", \"createdBy\")\nREFERENCES \"public\".\"HouseholdMember\" (\"householdId\", \"userId\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskSeries_householdId_createdBy_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_createdBy_fkey",
+          "public",
+          "\"public\".\"TaskSeries\"",
+          "f",
+          "[\"householdId\",\"createdBy\"]",
+          "\"public\".\"HouseholdMember\"",
+          "[\"householdId\",\"userId\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskSeries.TaskSeries_householdId_fkey",
+    "label": "Add foreign key \"TaskSeries_householdId_fkey\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskSeries_householdId_fkey",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskSeries_householdId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_fkey",
+          "public",
+          "\"public\".\"TaskSeries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskSeries_householdId_fkey\" on \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskSeries_householdId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeries\"\nADD CONSTRAINT \"TaskSeries_householdId_fkey\"\nFOREIGN KEY (\"householdId\")\nREFERENCES \"public\".\"Household\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskSeries_householdId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_fkey",
+          "public",
+          "\"public\".\"TaskSeries\"",
+          "f",
+          "[\"householdId\"]",
+          "\"public\".\"Household\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskSeries.TaskSeries_householdId_templateTaskId_fkey",
+    "label": "Add foreign key \"TaskSeries_householdId_templateTaskId_fkey\" on \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskSeries_householdId_templateTaskId_fkey",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskSeries_householdId_templateTaskId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_templateTaskId_fkey",
+          "public",
+          "\"public\".\"TaskSeries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskSeries_householdId_templateTaskId_fkey\" on \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskSeries_householdId_templateTaskId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeries\"\nADD CONSTRAINT \"TaskSeries_householdId_templateTaskId_fkey\"\nFOREIGN KEY (\"householdId\", \"templateTaskId\")\nREFERENCES \"public\".\"Task\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskSeries_householdId_templateTaskId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskSeries_householdId_templateTaskId_fkey",
+          "public",
+          "\"public\".\"TaskSeries\"",
+          "f",
+          "[\"householdId\",\"templateTaskId\"]",
+          "\"public\".\"Task\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Task.Task_householdId_seriesId_fkey",
+    "label": "Add foreign key \"Task_householdId_seriesId_fkey\" on \"Task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Task_householdId_seriesId_fkey",
+        "table": "Task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Task_householdId_seriesId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Task_householdId_seriesId_fkey",
+          "public",
+          "\"public\".\"Task\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Task_householdId_seriesId_fkey\" on \"Task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Task_householdId_seriesId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Task\"\nADD CONSTRAINT \"Task_householdId_seriesId_fkey\"\nFOREIGN KEY (\"householdId\", \"seriesId\")\nREFERENCES \"public\".\"TaskSeries\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Task_householdId_seriesId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Task_householdId_seriesId_fkey",
+          "public",
+          "\"public\".\"Task\"",
+          "f",
+          "[\"householdId\",\"seriesId\"]",
+          "\"public\".\"TaskSeries\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.backfill-existing-repeating-tasks",
+    "label": "Data transform: backfill-existing-repeating-tasks",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "Check backfill-existing-repeating-tasks has work to do",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"pending\"\n          FROM \"public\".\"Task\" t\n          WHERE t.\"repetition\" <> 'NONE' AND t.\"seriesId\" IS NULL\n          LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run backfill-existing-repeating-tasks",
+        "sql": "INSERT INTO \"public\".\"TaskSeries\"\n              (\"id\", \"householdId\", \"templateTaskId\", \"mode\", \"frequency\", \"interval\", \"weekdays\",\n               \"anchorDate\", \"anchorDay\", \"active\", \"nextOccurrenceDate\", \"createdBy\", \"createdAt\", \"updatedAt\")\n            SELECT 'series:' || t.\"id\", t.\"householdId\", t.\"id\", 'FIXED_SCHEDULE', t.\"repetition\", 1, '{}',\n              COALESCE(t.\"dueDate\", (t.\"createdAt\" AT TIME ZONE h.\"timeZone\")::date),\n              EXTRACT(DAY FROM COALESCE(t.\"dueDate\", (t.\"createdAt\" AT TIME ZONE h.\"timeZone\")::date))::int,\n              true, NULL, t.\"createdBy\", now(), now()\n            FROM \"public\".\"Task\" t\n            JOIN \"public\".\"Household\" h ON h.\"id\" = t.\"householdId\"\n            WHERE t.\"repetition\" <> 'NONE' AND t.\"seriesId\" IS NULL\n            ON CONFLICT (\"id\") DO NOTHING",
+        "params": []
+      },
+      {
+        "description": "Run backfill-existing-repeating-tasks",
+        "sql": "UPDATE \"public\".\"Task\" t\n            SET \"seriesId\" = s.\"id\", \"occurrenceDate\" = s.\"anchorDate\"\n            FROM \"public\".\"TaskSeries\" s\n            WHERE s.\"templateTaskId\" = t.\"id\"\n              AND s.\"householdId\" = t.\"householdId\"\n              AND t.\"repetition\" <> 'NONE'\n              AND t.\"seriesId\" IS NULL",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify backfill-existing-repeating-tasks resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"pending\"\n          FROM \"public\".\"Task\" t\n          WHERE t.\"repetition\" <> 'NONE' AND t.\"seriesId\" IS NULL\n          LIMIT 1) AS ok",
+        "params": []
+      }
+    ]
+  }
+]

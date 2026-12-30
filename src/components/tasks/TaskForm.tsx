@@ -6,9 +6,13 @@ import type {
   Task,
   TaskPriority,
   TaskRepetition,
+  TaskRecurrenceMode,
 } from "../../types/task";
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
 import { getApiErrorMessage } from "../../api/apiClient";
+import { getTaskPoints, splitTaskPoints } from "../../utils/taskUtils";
+import { DEFAULT_HOUSEHOLD_TIME_ZONE, localDateAt } from "../../utils/taskDeadline";
+import { formatRecurrencePreview, getNextTaskRecurrencePreview } from "../../utils/taskRecurrence";
 type TaskFormProps = {
   onSubmit: (input: TaskInput) => Promise<void>;
   onCancel: () => void;
@@ -54,11 +58,19 @@ function SubmitButton({ isEditButton }: { isEditButton: boolean }) {
 }
 
 function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
-  const { members, currentUserId } = useHouseholds();
+  const { members, currentUserId, activeHousehold } = useHouseholds();
 
   const [priority, setPriority] = useState<TaskPriority>(
     initialValues?.priority ?? "medium",
   );
+  const [selectedAssignees, setSelectedAssignees] = useState<string[]>(initialValues?.assigneeIds ?? (initialValues?.assigneeId ? [initialValues.assigneeId] : currentUserId ? [currentUserId] : []));
+  const [selectedDate, setSelectedDate] = useState(initialValues?.dueDate ?? "");
+  const [selectedTime, setSelectedTime] = useState(initialValues?.dueTime?.slice(0, 5) ?? "");
+  const [selectedRepetition, setSelectedRepetition] = useState<TaskRepetition>(initialValues?.repetition ?? "none");
+  const [recurrenceInterval, setRecurrenceInterval] = useState(initialValues?.recurrence?.interval ?? 1);
+  const [recurrenceMode, setRecurrenceMode] = useState<TaskRecurrenceMode>(initialValues?.recurrence?.mode ?? "FIXED_SCHEDULE");
+  const [recurrenceWeekdays, setRecurrenceWeekdays] = useState<number[]>(initialValues?.recurrence?.weekdays ?? []);
+  const [recurrenceScope, setRecurrenceScope] = useState<"THIS" | "THIS_AND_FUTURE">("THIS");
 
   const [formState, formAction] = useActionState(
     async (
@@ -66,16 +78,14 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
       formData: FormData,
     ): Promise<TaskFormState> => {
       const title = String(formData.get("title") ?? "").trim();
-      const dueDate = String(formData.get("dueDate") ?? "");
-
       const errors: TaskFormState["errors"] = {};
 
       if (!title) {
         errors.title = "Nazwa zadania jest wymagana";
       }
 
-      if (!dueDate) {
-        errors.dueDate = "Termin jest wymagany";
+      if (selectedAssignees.length === 0) {
+        errors.request = "Wybierz co najmniej jedną osobę";
       }
 
       if (Object.keys(errors).length > 0) {
@@ -84,11 +94,17 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
       const taskInput: TaskInput = {
         title,
+        description: String(formData.get("description") ?? "").trim() || null,
         category: String(formData.get("category") ?? "Dom"),
         priority,
-        dueDate,
-        assigneeId: String(formData.get("assigneeId") ?? currentUserId ?? ""),
-        repetition: formData.get("repetition") as TaskRepetition,
+        dueDate: selectedDate || null,
+        dueTime: selectedDate && selectedTime ? selectedTime : null,
+        assigneeIds: selectedAssignees,
+        repetition: selectedRepetition,
+        recurrenceInterval,
+        recurrenceMode,
+        recurrenceWeekdays: selectedRepetition === "weekly" && recurrenceMode === "FIXED_SCHEDULE" ? recurrenceWeekdays : [],
+        recurrenceScope: initialValues?.recurrence ? recurrenceScope : undefined,
       };
 
       try {
@@ -104,19 +120,9 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
     initialState,
   );
 
-  const today = new Date();
-
-  const todayString = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0"),
-  ].join("-");
-
-  const minDate = initialValues?.dueDate
-    ? initialValues.dueDate < todayString
-      ? initialValues.dueDate
-      : todayString
-    : todayString;
+  const timeZone = activeHousehold?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE;
+  const todayString = localDateAt(new Date(), timeZone);
+  const minDate = initialValues?.dueDate && initialValues.dueDate < todayString ? initialValues.dueDate : todayString;
 
   return (
     <form action={formAction} className="space-y-5">
@@ -149,6 +155,11 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         {formState.errors.title && (
           <p className="mt-1 text-sm text-red-600">{formState.errors.title}</p>
         )}
+      </div>
+
+      <div>
+        <label htmlFor="description" className="mb-2 block text-sm font-medium text-slate-700">Opis (opcjonalnie)</label>
+        <textarea id="description" name="description" rows={2} defaultValue={initialValues?.description ?? ""} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
       </div>
 
       {/* Category */}
@@ -218,30 +229,34 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
       <div>
         <label
-          htmlFor="assigneeId"
+          htmlFor="assigneeIds"
           className="mb-2 block text-sm font-medium text-slate-700"
         >
-          Przypisz do
+          Przypisz osoby
         </label>
-
-        <select
-          id="assigneeId"
-          name="assigneeId"
-          defaultValue={initialValues?.assigneeId ?? currentUserId ?? ""}
-          className="
-            w-full rounded-xl border border-slate-200
-            bg-white px-4 py-3 text-sm
-            outline-none
-            focus:border-blue-500
-            focus:ring-2 focus:ring-blue-100
-          "
-        >
-          {members.map((member) => (
-            <option key={member.id} value={member.id}>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          {selectedAssignees.map((id) => {
+            const member = members.find((candidate) => candidate.id === id);
+            if (!member) return null;
+            return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-1 pl-2 pr-1 text-xs text-blue-800">
               {member.name}
-            </option>
-          ))}
-        </select>
+              <button type="button" aria-label={`Usuń ${member.name} z przypisania`} onClick={() => setSelectedAssignees((current) => current.filter((value) => value !== id))} className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-blue-100">×</button>
+            </span>;
+          })}
+          {members.length > 1 && <button type="button" onClick={() => setSelectedAssignees(selectedAssignees.length === members.length ? [] : members.map((member) => member.id))} className="min-h-8 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600">{selectedAssignees.length === members.length ? "Odznacz wszystkie" : "Wybierz wszystkie"}</button>}
+        </div>
+
+        <div id="assigneeIds" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {members.map((member) => {
+            const checked = selectedAssignees.includes(member.id);
+            return <label key={member.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm ${checked ? "border-blue-500 bg-blue-50" : "border-slate-200 bg-white"}`}>
+              <input type="checkbox" checked={checked} onChange={() => setSelectedAssignees((current) => checked ? current.filter((id) => id !== member.id) : [...current, member.id])} className="h-4 w-4 accent-blue-600" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700">{member.name.slice(0, 1).toUpperCase()}</span>
+              <span>{member.name}</span>
+            </label>;
+          })}
+        </div>
+        {selectedAssignees.length > 0 && <p className="mt-2 text-xs text-slate-500">Pula {getTaskPoints(priority)} pkt · {splitTaskPoints(getTaskPoints(priority), selectedAssignees).map((share) => `${members.find((member) => member.id === share.userId)?.name ?? "Osoba"}: ${share.pointsAwarded}`).join(" · ")}</p>}
       </div>
 
       {/* Due date */}
@@ -256,10 +271,13 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
         <input
           id="dueDate"
-          name="dueDate"
           type="date"
           min={minDate}
-          defaultValue={initialValues?.dueDate?.split("T")[0] ?? ""}
+          value={selectedDate}
+          onChange={(event) => {
+            setSelectedDate(event.target.value);
+            if (!event.target.value) setSelectedTime("");
+          }}
           className="
             w-full rounded-xl border border-slate-200
             bg-white px-4 py-3 text-sm
@@ -269,40 +287,65 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
           "
         />
 
-        {formState.errors.dueDate && (
-          <p className="mt-1 text-sm text-red-600">
-            {formState.errors.dueDate}
-          </p>
-        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {selectedDate && <button type="button" onClick={() => { setSelectedDate(""); setSelectedTime(""); }} className="min-h-9 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-600">Wyczyść termin</button>}
+        </div>
+        {selectedDate && <div className="mt-3">
+          <label htmlFor="dueTime" className="mb-2 block text-sm font-medium text-slate-700">Godzina (opcjonalnie)</label>
+          <div className="flex items-center gap-2">
+            <input id="dueTime" type="time" step={60} lang="pl-PL" value={selectedTime} onChange={(event) => setSelectedTime(event.target.value)} className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            {selectedTime && <button type="button" onClick={() => setSelectedTime("")} className="min-h-11 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-600">Wyczyść godzinę</button>}
+          </div>
+        </div>}
       </div>
 
       {/* Repetition */}
 
       <div>
-        <label
-          htmlFor="repetition"
-          className="mb-2 block text-sm font-medium text-slate-700"
-        >
-          Powtarzanie
-        </label>
-
-        <select
-          id="repetition"
-          name="repetition"
-          defaultValue={initialValues?.repetition ?? "none"}
-          className="
-            w-full rounded-xl border border-slate-200
-            bg-white px-4 py-3 text-sm
-            outline-none
-            focus:border-blue-500
-            focus:ring-2 focus:ring-blue-100
-          "
-        >
+        <label htmlFor="repetition" className="mb-2 block text-sm font-medium text-slate-700">Powtarzanie</label>
+        <select id="repetition" value={selectedRepetition} onChange={(event) => setSelectedRepetition(event.target.value as TaskRepetition)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
           <option value="none">Nie powtarza się</option>
-          <option value="daily">Codziennie</option>
-          <option value="weekly">Co tydzień</option>
-          <option value="monthly">Co miesiąc</option>
+          <option value="daily">Codziennie / co X dni</option>
+          <option value="weekly">Co tydzień / wybrane dni</option>
+          <option value="monthly">Co miesiąc / co X miesięcy</option>
         </select>
+        {selectedRepetition !== "none" && <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-medium text-slate-600">
+              {selectedRepetition === "daily" ? "Powtarzaj co (dni)" : selectedRepetition === "weekly" ? "Powtarzaj co (tygodnie)" : "Powtarzaj co (miesiące)"}
+              <input type="number" min={1} max={365} value={recurrenceInterval} onChange={(event) => setRecurrenceInterval(Math.max(1, Math.min(365, Number(event.target.value) || 1)))} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            </label>
+            <label className="block text-xs font-medium text-slate-600">
+              Następne wystąpienie
+              <select value={recurrenceMode} onChange={(event) => { const mode = event.target.value as TaskRecurrenceMode; setRecurrenceMode(mode); if (mode === "AFTER_COMPLETION") setRecurrenceWeekdays([]); }} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="FIXED_SCHEDULE">Według stałego harmonogramu</option>
+                <option value="AFTER_COMPLETION">Po ukończeniu</option>
+              </select>
+            </label>
+          </div>
+          {selectedRepetition === "weekly" && recurrenceMode === "FIXED_SCHEDULE" && <fieldset>
+            <legend className="mb-2 text-xs font-medium text-slate-600">Dni tygodnia (opcjonalnie)</legend>
+            <div className="flex flex-wrap gap-2">
+              {["Nd", "Pn", "Wt", "Śr", "Cz", "Pt", "Sb"].map((day, index) => <label key={day} className={`flex min-h-9 cursor-pointer items-center gap-1 rounded-full border px-3 text-xs ${recurrenceWeekdays.includes(index) ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>
+                <input type="checkbox" checked={recurrenceWeekdays.includes(index)} onChange={() => setRecurrenceWeekdays((days) => days.includes(index) ? days.filter((value) => value !== index) : [...days, index].sort())} className="sr-only" />{day}
+              </label>)}
+            </div>
+          </fieldset>}
+          <p className="text-xs leading-5 text-slate-600">{recurrenceMode === "FIXED_SCHEDULE" ? "Stały harmonogram nie przesuwa się po wcześniejszym ani późniejszym ukończeniu. Pominięte zaległe wystąpienia nie są odtwarzane." : "Kolejne wystąpienie powstaje atomowo po ukończeniu tego zadania; godzina terminu pozostaje taka sama."}</p>
+          {recurrenceMode === "FIXED_SCHEDULE" && (() => {
+            const anchorDate = selectedDate || todayString;
+            const preview = getNextTaskRecurrencePreview({ anchorDate, frequency: selectedRepetition, interval: recurrenceInterval, mode: recurrenceMode, weekdays: recurrenceWeekdays, anchorDay: initialValues?.recurrence?.anchorDay });
+            return <p className="text-xs font-medium text-slate-700">Przewidywany następny termin: {formatRecurrencePreview(preview)}</p>;
+          })()}
+          {recurrenceMode === "AFTER_COMPLETION" && <p className="text-xs font-medium text-slate-700">Termin następnego wystąpienia zostanie ustalony po ukończeniu zadania.</p>}
+          {initialValues?.recurrence && <label className="block text-xs font-medium text-slate-600">
+            Zakres edycji cyklu
+            <select value={recurrenceScope} onChange={(event) => setRecurrenceScope(event.target.value as "THIS" | "THIS_AND_FUTURE")} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+              <option value="THIS">Tylko to wystąpienie</option>
+              <option value="THIS_AND_FUTURE">To i przyszłe wystąpienia</option>
+            </select>
+          </label>}
+        </div>}
       </div>
 
       {/* Actions */}
