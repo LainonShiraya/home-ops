@@ -32,11 +32,13 @@ function AppNavigation() {
         fixed inset-x-0 bottom-0 z-50
         border-t border-slate-200
         bg-white
-        px-2 py-2
+        px-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]
         lg:inset-y-0 lg:left-0 lg:right-auto
         lg:w-60
         lg:border-r lg:border-t-0
         lg:px-4 lg:py-6
+        lg:pt-[max(1.5rem,env(safe-area-inset-top))]
+        lg:pb-[max(1.5rem,env(safe-area-inset-bottom))]
       "
     >
       <div className="flex items-center justify-around lg:flex-col lg:items-stretch lg:gap-2">

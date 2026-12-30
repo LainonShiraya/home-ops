@@ -7,7 +7,7 @@ export default function AppHeader() {
   const { currentUserName, notificationsMuted, setNotificationsMuted } = useHouseholds();
 
   return (
-    <header className="flex items-center justify-between px-6 py-5">
+    <header className="flex items-center justify-between px-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5">
       <div>
         <p className="text-sm text-slate-500">Dzień dobry 👋</p>
         <h1 className="mt-1 text-xl font-bold text-slate-900">
