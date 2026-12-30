@@ -78,5 +78,34 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       setPendingTaskIds((ids) => ids.filter((id) => id !== taskId));
     }
   }, [addNotification, currentUserId, getToken, refreshPoints, tasks]);
-  return <TaskContext.Provider value={{ tasks, pendingTaskIds, createTask, updateTask, deleteTask, skipTask, restoreSkippedTask, stopRecurrence, toggleTaskStatus }}>{children}</TaskContext.Provider>;
+  const setChecklistCompletion = useCallback(async (taskId: string, itemId: string, completed: boolean) => {
+    const previousItem = tasks.find((task) => task.id === taskId)?.checklistItems?.find((item) => item.id === itemId);
+    setTaskState((state) => state ? { ...state, rows: state.rows.map((task) => task.id !== taskId ? task : {
+      ...task,
+      checklistItems: task.checklistItems?.map((item) => item.id === itemId ? { ...item, completed, completedBy: completed ? currentUserId ?? null : null, completedAt: completed ? new Date().toISOString() : null } : item),
+    }) } : state);
+    try {
+      await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/checklist/${encodeURIComponent(itemId)}`, { method: 'PATCH', body: JSON.stringify({ completed }) });
+      setReload((value) => value + 1);
+    } catch (error) {
+      setTaskState((state) => state ? { ...state, rows: state.rows.map((task) => task.id !== taskId ? task : {
+        ...task,
+        checklistItems: task.checklistItems?.map((item) => item.id === itemId && previousItem ? { ...item, completed: previousItem.completed, completedBy: previousItem.completedBy, completedAt: previousItem.completedAt } : item),
+      }) } : state);
+      throw error;
+    }
+  }, [currentUserId, getToken, tasks]);
+  const addChecklistItem = useCallback(async (taskId: string, content: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/checklist`, { method: 'POST', body: JSON.stringify({ content }) });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  const updateChecklistItem = useCallback(async (taskId: string, itemId: string, content: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/checklist/${encodeURIComponent(itemId)}`, { method: 'PATCH', body: JSON.stringify({ content }) });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  const deleteChecklistItem = useCallback(async (taskId: string, itemId: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/checklist/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  return <TaskContext.Provider value={{ tasks, pendingTaskIds, createTask, updateTask, deleteTask, skipTask, restoreSkippedTask, stopRecurrence, toggleTaskStatus, setChecklistCompletion, addChecklistItem, updateChecklistItem, deleteChecklistItem }}>{children}</TaskContext.Provider>;
 }

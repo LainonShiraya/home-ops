@@ -1,4 +1,5 @@
-import { CalendarDays, CircleCheck, Circle, Repeat, RotateCcw, SkipForward } from "lucide-react";
+import { CalendarDays, CircleCheck, Circle, Repeat, RotateCcw, SkipForward, ClipboardList, FileText, Plus, Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
 import type { Task } from "../../types/task";
 import { getTaskPoints, splitTaskPoints } from "../../utils/taskUtils";
 import { DEFAULT_HOUSEHOLD_TIME_ZONE, formatTaskDeadline, isTaskOverdue } from "../../utils/taskDeadline";
@@ -16,9 +17,18 @@ type TaskCardProps = {
   isPending?: boolean;
   now: Date;
   timeZone?: string;
+  onChecklistCompletion: (taskId: string, itemId: string, completed: boolean) => Promise<void>;
+  onAddChecklistItem: (taskId: string, content: string) => Promise<void>;
+  onUpdateChecklistItem: (taskId: string, itemId: string, content: string) => Promise<void>;
+  onDeleteChecklistItem: (taskId: string, itemId: string) => Promise<void>;
 };
 
-function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, onStopRecurrence, isPending = false, now, timeZone = DEFAULT_HOUSEHOLD_TIME_ZONE }: TaskCardProps) {
+function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, onStopRecurrence, onChecklistCompletion, onAddChecklistItem, onUpdateChecklistItem, onDeleteChecklistItem, isPending = false, now, timeZone = DEFAULT_HOUSEHOLD_TIME_ZONE }: TaskCardProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [newItem, setNewItem] = useState("");
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [checklistError, setChecklistError] = useState("");
   const isCompleted = task.status === "completed";
   const isSkipped = Boolean(task.skippedAt);
   const formattedDueDate = formatTaskDeadline(task, now, timeZone);
@@ -28,6 +38,15 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
   const assignees = assigneeIds.map((id) => task.assignees?.find((person) => person.id === id) ?? members.find((member) => member.id === id)).filter(Boolean);
   const expectedShares = splitTaskPoints(getTaskPoints(task.priority), assigneeIds);
   const canComplete = assigneeIds.includes(currentUserId ?? "");
+  const checklist = task.checklistItems ?? [];
+  const completedChecklistCount = checklist.filter((item) => item.completed).length;
+  const memberRole = useHouseholds().members.find((member) => member.id === currentUserId)?.role;
+  const canEditChecklist = task.createdBy === currentUserId || memberRole === "owner" || memberRole === "admin";
+  const canChangeChecklist = !isCompleted && !isSkipped;
+  const runChecklistAction = async (action: () => Promise<void>) => {
+    setChecklistError("");
+    try { await action(); } catch { setChecklistError("Nie udało się zapisać checklisty. Spróbuj ponownie."); }
+  };
 
   return (
     <article
@@ -99,7 +118,32 @@ function TaskCard({ task, onToggle, onEdit, onDelete, onSkip, onRestoreSkipped, 
             <span className={overdue ? "font-semibold text-red-600" : task.dueDate ? "text-slate-500" : "text-slate-400"}>{formattedDueDate}</span>
           </span>
         </div>
-        {task.description && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{task.description}</p>}
+        {(task.description || checklist.length > 0) && <div className="mt-2 flex flex-wrap items-center gap-2">
+          {task.description && <span className="inline-flex items-center gap-1 text-xs text-slate-500"><FileText size={14} aria-hidden="true" />Notatka</span>}
+          {checklist.length > 0 && <button type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-slate-50 px-3 text-xs font-medium text-slate-600 hover:bg-slate-100"><ClipboardList size={14} aria-hidden="true" />Lista {completedChecklistCount}/{checklist.length}<span className="sr-only">{detailsOpen ? ", zwiń szczegóły" : ", rozwiń szczegóły"}</span></button>}
+          {task.description && !checklist.length && <button type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)} className="min-h-9 rounded-full px-2 text-xs text-blue-700 hover:bg-blue-50">Pokaż notatkę</button>}
+        </div>}
+        {detailsOpen && (task.description || checklist.length > 0) && <section className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3" aria-label={`Szczegóły zadania ${task.title}`}>
+          {task.description && <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{task.description}</p>}
+          {checklist.length > 0 && <>
+            <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" aria-label={`Postęp checklisty: ${completedChecklistCount} z ${checklist.length}`}><div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${completedChecklistCount / checklist.length * 100}%` }} /></div>
+            <ul className="space-y-1">
+              {checklist.map((item) => <li key={item.id} className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={item.completed} disabled={!canChangeChecklist || !canComplete || isPending} onChange={(event) => { void runChecklistAction(() => onChecklistCompletion(task.id, item.id, event.target.checked)); }} aria-label={`${item.completed ? "Cofnij wykonanie" : "Oznacz jako wykonane"}: ${item.content}`} className="h-5 w-5 shrink-0 accent-blue-600 disabled:opacity-50" />
+                {editingItemId === item.id && canEditChecklist && canChangeChecklist ? <input autoFocus value={editingText} maxLength={300} onChange={(event) => setEditingText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void runChecklistAction(async () => { await onUpdateChecklistItem(task.id, item.id, editingText); setEditingItemId(null); }); } if (event.key === "Escape") setEditingItemId(null); }} onBlur={() => { if (editingText.trim() && editingText.trim() !== item.content) void runChecklistAction(async () => { await onUpdateChecklistItem(task.id, item.id, editingText); setEditingItemId(null); }); else setEditingItemId(null); }} className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-2 text-sm" /> : <span className={`min-w-0 flex-1 break-words text-sm ${item.completed ? "text-slate-400 line-through" : "text-slate-700"}`}>{item.content}</span>}
+                {canEditChecklist && canChangeChecklist && <span className="flex shrink-0">
+                  <button type="button" aria-label={`Edytuj: ${item.content}`} onClick={() => { setEditingItemId(item.id); setEditingText(item.content); }} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-white"><Pencil size={15} /></button>
+                  <button type="button" aria-label={`Usuń: ${item.content}`} onClick={() => { void runChecklistAction(() => onDeleteChecklistItem(task.id, item.id)); }} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-white"><Trash2 size={15} /></button>
+                </span>}
+              </li>)}
+            </ul>
+          </>}
+          {canEditChecklist && canChangeChecklist && <div className="flex gap-2">
+            <input value={newItem} maxLength={300} onChange={(event) => setNewItem(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); const text = newItem.trim(); if (text) void runChecklistAction(async () => { await onAddChecklistItem(task.id, text); setNewItem(""); }); } }} placeholder="Dodaj pozycję" aria-label="Nowa pozycja checklisty" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm" />
+            <button type="button" disabled={!newItem.trim()} onClick={() => { const text = newItem.trim(); if (text) void runChecklistAction(async () => { await onAddChecklistItem(task.id, text); setNewItem(""); }); }} className="flex min-h-11 items-center gap-1 rounded-lg bg-white px-3 text-sm font-medium text-blue-700 disabled:opacity-40"><Plus size={16} />Dodaj</button>
+          </div>}
+          {checklistError && <p role="alert" className="text-xs text-red-700">{checklistError}</p>}
+        </section>}
         {task.recurrence && <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-slate-500">
           <Repeat size={13} aria-hidden="true" />
           <span>{task.recurrence.active ? describeTaskRecurrence(task.recurrence.frequency.toLowerCase() as Exclude<Task["repetition"], "none">, task.recurrence.interval, task.recurrence.mode, task.recurrence.weekdays, task.dueTime) : "Cykl zakończony"}</span>

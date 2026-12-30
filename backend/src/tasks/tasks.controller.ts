@@ -12,6 +12,7 @@ import {
 import { CurrentActor } from '../auth/current-actor.decorator.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
+import { CreateChecklistItemDto, UpdateChecklistItemDto } from './dto/checklist-item.dto.js';
 import { TasksService } from './tasks.service.js';
 
 @Controller('tasks')
@@ -76,5 +77,20 @@ export class TasksController {
   @Post(':id/stop-recurrence')
   stopRecurrence(@Param('id') id: string, @CurrentActor() actorId: string) {
     return this.tasksService.stopRecurrence(id, actorId);
+  }
+
+  @Post(':id/checklist')
+  addChecklistItem(@Param('id') id: string, @Body() dto: CreateChecklistItemDto, @CurrentActor() actorId: string) {
+    return this.tasksService.addChecklistItem(id, dto.content, actorId);
+  }
+
+  @Patch(':id/checklist/:itemId')
+  updateChecklistItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: UpdateChecklistItemDto, @CurrentActor() actorId: string) {
+    return this.tasksService.updateChecklistItem(id, itemId, dto, actorId);
+  }
+
+  @Delete(':id/checklist/:itemId')
+  removeChecklistItem(@Param('id') id: string, @Param('itemId') itemId: string, @CurrentActor() actorId: string) {
+    return this.tasksService.removeChecklistItem(id, itemId, actorId);
   }
 }

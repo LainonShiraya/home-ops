@@ -65,10 +65,14 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
   async createSeries(tx: PrismaTransaction, taskId: string, householdId: string, createdBy: string, config: NewRecurrenceConfig, anchorDate: string) {
     const id = randomUUID();
     const anchorDay = Number(anchorDate.slice(-2));
+    const template = await tx.orm.public.Task.where({ householdId, id: taskId }).first();
+    if (!template) throw new ConflictException('Nie można utworzyć serii bez zadania wzorcowego.');
     await tx.orm.public.TaskSeries.create({
       id,
       householdId,
       templateTaskId: taskId,
+      templateDescription: template.description,
+      templateSnapshot: true,
       mode: config.mode,
       frequency: config.frequency,
       interval: config.interval,
@@ -79,6 +83,13 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
       nextOccurrenceDate: null,
       createdBy,
     });
+    const templateItems = (await tx.orm.public.TaskChecklistItem.where({ householdId, taskId }).all())
+      .sort((left, right) => left.position - right.position);
+    for (const [position, item] of templateItems.entries()) {
+      await tx.orm.public.TaskSeriesChecklistItem.create({
+        id: randomUUID(), householdId, seriesId: id, content: item.content, position,
+      });
+    }
     await tx.orm.public.Task.where({ id: taskId }).updateFirst({ seriesId: id, occurrenceDate: anchorDate });
     return id;
   }
@@ -100,7 +111,8 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
     const household = await tx.orm.public.Household.where({ id: task.householdId }).first();
     const timeZone = household?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE;
     const completedDate = localDateAt(completedAt, timeZone);
-    const nextDate = await this.nextSafeAfterCompletionDate(tx, series, completedDate, timeZone);
+    const recurrenceBaseDate = task.occurrenceDate && task.occurrenceDate > completedDate ? task.occurrenceDate : completedDate;
+    const nextDate = await this.nextSafeAfterCompletionDate(tx, series, recurrenceBaseDate, timeZone);
     await this.createOccurrence(tx, { id: series.id, householdId: series.householdId, templateTaskId: series.templateTaskId, frequency: series.frequency }, nextDate);
     await tx.orm.public.TaskSeries.where({ id: series.id }).updateFirst({ nextOccurrenceDate: nextDate });
     return nextDate;
@@ -112,10 +124,12 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
     const series = await tx.orm.public.TaskSeries.where({ id: task.seriesId }).forUpdate().first();
     if (!series || !series.active || series.mode !== 'AFTER_COMPLETION') return undefined;
     const household = await tx.orm.public.Household.where({ id: task.householdId }).first();
+    const skippedDate = localDateAt(skippedAt, household?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE);
+    const recurrenceBaseDate = task.occurrenceDate && task.occurrenceDate > skippedDate ? task.occurrenceDate : skippedDate;
     const nextDate = await this.nextSafeAfterCompletionDate(
       tx,
       series,
-      localDateAt(skippedAt, household?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE),
+      recurrenceBaseDate,
       household?.timeZone ?? DEFAULT_HOUSEHOLD_TIME_ZONE,
     );
     await this.createOccurrence(tx, { id: series.id, householdId: series.householdId, templateTaskId: series.templateTaskId, frequency: series.frequency }, nextDate);
@@ -199,11 +213,17 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
     if (!template) throw new ConflictException('Nie można utworzyć kolejnego zadania, ponieważ brakuje wzorca serii.');
     const assignments = await tx.orm.public.TaskAssignment.where({ householdId: series.householdId, taskId: template.id }).all();
     if (assignments.length === 0) throw new ConflictException('Nie można utworzyć kolejnego zadania bez przypisanych domowników.');
+    const seriesTemplate = await tx.orm.public.TaskSeries.where({ id: series.id, householdId: series.householdId }).first();
+    const templateChecklist = seriesTemplate?.templateSnapshot
+      ? (await tx.orm.public.TaskSeriesChecklistItem.where({ householdId: series.householdId, seriesId: series.id }).all())
+        .sort((left, right) => left.position - right.position)
+      : (await tx.orm.public.TaskChecklistItem.where({ householdId: series.householdId, taskId: template.id }).all())
+        .sort((left, right) => left.position - right.position);
     const task = await tx.orm.public.Task.create({
       id: randomUUID(),
       householdId: series.householdId,
       title: template.title,
-      description: template.description,
+      description: seriesTemplate?.templateSnapshot ? seriesTemplate.templateDescription : template.description,
       category: template.category,
       status: 'TODO',
       priority: template.priority,
@@ -226,6 +246,18 @@ export class TaskRecurrenceService implements OnModuleInit, OnModuleDestroy {
         taskId: task.id,
         userId: assignment.userId,
         position,
+      });
+    }
+    for (const [position, item] of templateChecklist.entries()) {
+      await tx.orm.public.TaskChecklistItem.create({
+        id: randomUUID(),
+        householdId: series.householdId,
+        taskId: task.id,
+        content: item.content,
+        completed: false,
+        position,
+        completedBy: null,
+        completedAt: null,
       });
     }
     return task;

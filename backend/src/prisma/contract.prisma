@@ -121,6 +121,7 @@ model HouseholdMember {
   createdTasks   Task[] @relation("TaskCreatorMembership")
   assignedTasks  Task[] @relation("TaskAssigneeMembership")
   taskAssignments TaskAssignment[]
+  completedChecklistItems TaskChecklistItem[] @relation("TaskChecklistCompleter")
   createdRewards Reward[] @relation("RewardCreatorMembership")
   points         HouseholdPoints[]
   awardedTasks   Task[] @relation("TaskPointsRecipient")
@@ -182,6 +183,7 @@ model Task {
 
   completions TaskCompletion[]
   assignments TaskAssignment[]
+  checklistItems TaskChecklistItem[]
   series TaskSeries? @relation(fields: [householdId, seriesId], references: [householdId, id], onDelete: Restrict)
   templateForSeries TaskSeries[] @relation("TaskSeriesTemplate")
 
@@ -194,6 +196,8 @@ model TaskSeries {
   id                 String @id
   householdId        String
   templateTaskId     String
+  templateDescription String?
+  templateSnapshot   Boolean @default(false)
   mode               TaskRecurrenceMode @default(FIXED_SCHEDULE)
   frequency          TaskRepetition
   interval           Int @default(1)
@@ -210,6 +214,7 @@ model TaskSeries {
   templateTask Task @relation("TaskSeriesTemplate", fields: [householdId, templateTaskId], references: [householdId, id], onDelete: Restrict)
   creatorMembership HouseholdMember @relation("TaskSeriesCreatorMembership", fields: [householdId, createdBy], references: [householdId, userId], onDelete: Restrict)
   tasks Task[]
+  checklistTemplateItems TaskSeriesChecklistItem[]
 
   @@unique([householdId, id])
   @@index([householdId, active, nextOccurrenceDate])
@@ -219,6 +224,21 @@ model TaskSeries {
   @@check(expression: sql`0 <= ALL("weekdays") AND 6 >= ALL("weekdays")`, name: "TaskSeries_weekdays_range")
   @@check(expression: sql`cardinality("weekdays") = 0 OR ("frequency" = 'WEEKLY' AND "mode" = 'FIXED_SCHEDULE')`, name: "TaskSeries_weekdays_mode")
   @@check(expression: sql`"anchorDay" IS NULL OR ("anchorDay" >= 1 AND "anchorDay" <= 31)`, name: "TaskSeries_anchorDay_valid")
+}
+
+model TaskSeriesChecklistItem {
+  id          String @id
+  householdId String
+  seriesId    String
+  content     String
+  position    Int
+  createdAt   TimestamptzString @default(now())
+
+  series TaskSeries @relation(fields: [householdId, seriesId], references: [householdId, id], onDelete: Restrict)
+
+  @@unique([householdId, seriesId, position])
+  @@check(expression: sql`length(btrim("content")) BETWEEN 1 AND 300`, name: "TaskSeriesChecklistItem_content_length")
+  @@check(expression: sql`"position" >= 0`, name: "TaskSeriesChecklistItem_position_nonnegative")
 }
 
 model TaskAssignment {
@@ -236,6 +256,27 @@ model TaskAssignment {
   @@unique([householdId, taskId, position])
   @@index([householdId, userId])
   @@check(expression: sql`"position" >= 0`, name: "TaskAssignment_position_nonnegative")
+}
+
+model TaskChecklistItem {
+  id          String @id
+  householdId String
+  taskId      String
+  content     String
+  completed   Boolean @default(false)
+  position    Int
+  createdAt   TimestamptzString @default(now())
+  completedBy String?
+  completedAt TimestamptzString?
+
+  task Task @relation(fields: [householdId, taskId], references: [householdId, id], onDelete: Restrict)
+  completer HouseholdMember? @relation("TaskChecklistCompleter", fields: [householdId, completedBy], references: [householdId, userId], onDelete: Restrict)
+
+  @@unique([householdId, taskId, position])
+  @@index([householdId, taskId, position])
+  @@check(expression: sql`length(btrim("content")) BETWEEN 1 AND 300`, name: "TaskChecklistItem_content_length")
+  @@check(expression: sql`"position" >= 0`, name: "TaskChecklistItem_position_nonnegative")
+  @@check(expression: sql`("completed" = false AND "completedBy" IS NULL AND "completedAt" IS NULL) OR ("completed" = true AND "completedBy" IS NOT NULL AND "completedAt" IS NOT NULL)`, name: "TaskChecklistItem_completion_consistent")
 }
 
 model TaskCompletion {

@@ -148,7 +148,12 @@ Available routes:
 | `DELETE` | `/tasks/:id` | Delete a non-completed task as its creator or a household admin |
 | `POST` | `/tasks/:id/complete` | Complete an assigned task and award points |
 | `POST` | `/tasks/:id/reopen` | Reopen a tracked completion and reverse its award |
+| `POST` | `/tasks/:id/checklist` | Add a checklist item as the task creator or an owner/admin |
+| `PATCH` | `/tasks/:id/checklist/:itemId` | Edit item text as creator/owner/admin, or toggle completion as an active assignee |
+| `DELETE` | `/tasks/:id/checklist/:itemId` | Remove an item as the task creator or an owner/admin |
 | `GET` | `/households/:householdId/points/me` | Read the trusted actor's current balance |
+
+Checklist requests are scoped through the task's household and require active membership. Only the task creator or an active owner/admin can change checklist contents; only active task assignees can toggle item completion. Checklist content is limited to 50 items per task and 300 characters per item. Checklist changes do not create point transactions or alter balances. Completed and skipped occurrences cannot be edited. For recurring tasks, each generated occurrence gets fresh unchecked items from the series template. Editing “this occurrence” affects only that task; editing “this and future” updates the series snapshot used for later occurrences while retaining the existing state of prior occurrences. The initial template snapshot migration copies only existing task descriptions and checklist rows and does not fabricate checklist entries.
 
 Completion and reopening require an `Idempotency-Key` header containing a UUID. A retry with the same key returns the stored completion. Each new completion after a reopen is a separate historical event. The points ledger and cached balance update in one PostgreSQL transaction; concurrent completion/reopen requests serialize on the task row. A reopen is rejected with `409` if the recipient has spent the awarded points, and the balance cannot become negative. A completed legacy task with no `TaskCompletion` cannot be reopened because the migration intentionally does not invent historical point transactions. New task completion/reversal events are in `PointsTransaction`; existing balances remain unchanged and have no fabricated ledger entries.
 

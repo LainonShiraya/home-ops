@@ -18,6 +18,8 @@ const taskEnhancementsDirectory = '20261229T1119_task_multi_assignments';
 const taskDueDateDirectory = '20261229T1205_task_due_date_time';
 const taskCreatedAtDirectory = '20261229T1221_task_creation_time';
 const taskRecurrenceDirectory = '20261230T1135_recurring_task_series';
+const taskChecklistsDirectory = '20261230T1332_task_checklists';
+const taskSeriesChecklistTemplateDirectory = '20261230T1350_task_series_checklist_template';
 const baselineHash = '234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13';
 const membershipHash = 'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49';
 const tasksPointsHash = '229dacd6ebacfc7e2fe69856f9935fa43753278047ce51858a6c32124b62ca5e';
@@ -28,6 +30,8 @@ const taskEnhancementsHash = '4f067e6ad0fa9a6abeb53ac7b44e82c7c57465a4e750ecdf27
 const taskDueDateHash = '80e5050ca10f67c4c4804fa78071106d86f8111812ed7725caede5223ca531ff';
 const taskCreatedAtHash = '8ffdbc4e732970ca0948dd368bda5a0df281661e1e78f005fd406f749292568b';
 const taskRecurrenceHash = '964498e6f7ebb2a44c936a2093d574ca523e92b9d0adca9a654eea70e02ea1aa';
+const taskChecklistsHash = '5b4d6f462286495337cdc1f72f4cacd47fd31b7ff283099fb9f698fd4c2d54cf';
+const taskSeriesChecklistTemplateHash = 'ed818fe38e6f6e42062ef388fadccbbf7735c53f061ae94dc7f69f26ba2c08e5';
 const baselineSnapshotDirectory = baselineHash;
 const membershipSnapshotDirectory = membershipHash;
 const tasksPointsSnapshotDirectory = tasksPointsHash;
@@ -311,6 +315,22 @@ async function applyTaskRecurrenceMigration(url: string) {
   expect(status.migrations?.find((item) => item.dirName === taskRecurrenceDirectory)?.status).toBe('applied');
 }
 
+async function applyTaskChecklistsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'task-checklists-test'], url);
+  expectPrismaSuccess(result, 'Applying task checklist migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-checklists-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === taskChecklistsDirectory)?.status).toBe('applied');
+}
+
+async function applyTaskSeriesChecklistTemplateMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'task-series-checklist-template-test'], url);
+  expectPrismaSuccess(result, 'Applying task series template snapshot migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-series-checklist-template-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === taskSeriesChecklistTemplateDirectory)?.status).toBe('applied');
+}
+
 async function expectTaskSeriesSchema(client: Client) {
   const tables = await client.query(
     `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'
@@ -329,6 +349,12 @@ async function expectTaskSeriesSchema(client: Client) {
   );
   expect(check.rows).toHaveLength(1);
   expect(check.rows[0].definition).toContain('interval');
+  const template = await client.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public'
+     AND table_name = 'TaskSeries' AND column_name = ANY($1::text[])`,
+    [['templateDescription', 'templateSnapshot']],
+  );
+  expect(template.rows.map((row) => row.column_name).sort()).toEqual(['templateDescription', 'templateSnapshot'].sort());
 }
 
 async function expectTaskDueDateSchema(client: Client) {
@@ -343,6 +369,25 @@ async function expectTaskDueDateSchema(client: Client) {
   expect(byName.get('Task.dueTime')).toMatchObject({ data_type: 'time without time zone', is_nullable: 'YES' });
   expect(byName.get('Household.timeZone')).toMatchObject({ data_type: 'text', is_nullable: 'NO', column_default: "'Europe/Warsaw'::text" });
   expect(byName.get('Task.createdAt')).toMatchObject({ data_type: 'timestamp with time zone', is_nullable: 'YES', column_default: null });
+}
+
+async function expectTaskChecklistSchema(client: Client) {
+  const fields = await client.query(
+    `SELECT column_name, is_nullable FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'TaskChecklistItem' ORDER BY ordinal_position`,
+  );
+  expect(fields.rows.map((row) => row.column_name).sort()).toEqual([
+    'id', 'householdId', 'taskId', 'content', 'completed', 'position', 'createdAt', 'completedBy', 'completedAt',
+  ].sort());
+  const constraints = await client.query(
+    `SELECT conname FROM pg_constraint WHERE conrelid = 'public."TaskChecklistItem"'::regclass ORDER BY conname`,
+  );
+  expect(constraints.rows.map((row) => row.conname)).toEqual(expect.arrayContaining([
+    expect.stringContaining('TaskChecklistItem_completion_consistent'),
+    expect.stringContaining('TaskChecklistItem_content_length'),
+    expect.stringContaining('TaskChecklistItem_position_nonnegative'),
+    'TaskChecklistItem_householdId_taskId_position_key',
+  ]));
 }
 
 async function expectAuthHouseholdsSchema(client: Client) {
@@ -750,7 +795,9 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await cp(path.join(sourceApp, taskDueDateDirectory), path.join(targetApp, taskDueDateDirectory), { recursive: true });
     await cp(path.join(sourceApp, taskCreatedAtDirectory), path.join(targetApp, taskCreatedAtDirectory), { recursive: true });
     await cp(path.join(sourceApp, taskRecurrenceDirectory), path.join(targetApp, taskRecurrenceDirectory), { recursive: true });
-    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash, taskDueDateHash, taskCreatedAtHash, taskRecurrenceHash]) {
+    await cp(path.join(sourceApp, taskChecklistsDirectory), path.join(targetApp, taskChecklistsDirectory), { recursive: true });
+    await cp(path.join(sourceApp, taskSeriesChecklistTemplateDirectory), path.join(targetApp, taskSeriesChecklistTemplateDirectory), { recursive: true });
+    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash, taskDueDateHash, taskCreatedAtHash, taskRecurrenceHash, taskChecklistsHash, taskSeriesChecklistTemplateHash]) {
       await cp(
         path.join(sourceMigrations, 'snapshots', snapshot),
         path.join(temporaryMigrationDirectory, 'snapshots', snapshot),
@@ -796,6 +843,14 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await writeFile(
       path.join(targetApp, 'refs', 'task-recurrence-test.json'),
       JSON.stringify({ formatVersion: 1, hash: taskRecurrenceHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'task-checklists-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: taskChecklistsHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'task-series-checklist-template-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: taskSeriesChecklistTemplateHash, invariants: [] }, null, 2),
     );
 
     temporaryConfigPath = path.join(temporaryRoot, 'prisma.migration-test.config.ts');
@@ -888,6 +943,8 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyTaskDueDateMigration(database.url);
       await applyTaskCreatedAtMigration(database.url);
       await applyTaskRecurrenceMigration(database.url);
+      await applyTaskChecklistsMigration(database.url);
+      await applyTaskSeriesChecklistTemplateMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectMembershipSchema(client);
         await expectTasksPointsSchema(client);
@@ -895,6 +952,9 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
         await expectAuthHouseholdsSchema(client);
         await expectTaskDueDateSchema(client);
         await expectTaskSeriesSchema(client);
+        await expectTaskChecklistSchema(client);
+        const checklistCount = await client.query('SELECT count(*)::int AS count FROM "TaskChecklistItem"');
+      expect(checklistCount.rows[0].count).toBe(0);
       });
     } finally {
       await dropDatabase(database.name);
@@ -922,10 +982,38 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyTaskDueDateMigration(database.url);
       await applyTaskCreatedAtMigration(database.url);
       await applyTaskRecurrenceMigration(database.url);
+      await applyTaskChecklistsMigration(database.url);
+      await withClient(database.url, async (client) => {
+        await client.query(
+          `INSERT INTO "TaskChecklistItem" ("id", "householdId", "taskId", "content", "completed", "position", "completedBy", "completedAt")
+           VALUES ('legacy_check_a', $1, $2, 'Legacy item one', true, 0, $3, now()),
+                  ('legacy_check_b', $1, $2, 'Legacy item two', false, 1, NULL, NULL)`,
+          [ids!.households[0], ids!.tasks[0], ids!.users[1]],
+        );
+        await client.query('UPDATE "Task" SET "description" = $1 WHERE "id" = $2', ['Legacy note\nwith two lines', ids!.tasks[0]]);
+      });
+      await applyTaskSeriesChecklistTemplateMigration(database.url);
       await withClient(database.url, async (client) => {
         expect(await dataSnapshotForComparison(client)).toEqual(before!);
         await expectTaskDueDateSchema(client);
         await expectTaskSeriesSchema(client);
+        await expectTaskChecklistSchema(client);
+        const checklistCount = await client.query('SELECT count(*)::int AS count FROM "TaskChecklistItem"');
+        expect(checklistCount.rows[0].count).toBe(2);
+        const template = await client.query('SELECT s."templateDescription", s."templateSnapshot" FROM "TaskSeries" s WHERE s."templateTaskId" = $1', [ids!.tasks[0]]);
+        expect(template.rows).toEqual([{ templateDescription: 'Legacy note\nwith two lines', templateSnapshot: true }]);
+        const templateItems = await client.query('SELECT count(*)::int AS count FROM "TaskSeriesChecklistItem"');
+        expect(templateItems.rows[0].count).toBe(2);
+        const checklistState = await client.query('SELECT "id", "content", "completed", "position" FROM "TaskChecklistItem" WHERE "taskId" = $1 ORDER BY "position"', [ids!.tasks[0]]);
+        expect(checklistState.rows).toEqual([
+          { id: 'legacy_check_a', content: 'Legacy item one', completed: true, position: 0 },
+          { id: 'legacy_check_b', content: 'Legacy item two', completed: false, position: 1 },
+        ]);
+        const savedTemplateItems = await client.query('SELECT "id", "content", "position" FROM "TaskSeriesChecklistItem" ORDER BY "position"');
+        expect(savedTemplateItems.rows).toEqual([
+          { id: 'series-checklist:legacy_check_a', content: 'Legacy item one', position: 0 },
+          { id: 'series-checklist:legacy_check_b', content: 'Legacy item two', position: 1 },
+        ]);
         const backfilled = await client.query(
           `SELECT t."seriesId", to_char(t."occurrenceDate", 'YYYY-MM-DD') AS "occurrenceDate",
              s."frequency", s."interval", s."mode", to_char(s."anchorDate", 'YYYY-MM-DD') AS "anchorDate", s."anchorDay"

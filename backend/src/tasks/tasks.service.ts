@@ -28,7 +28,7 @@ export class TasksService {
     await this.requireActiveMember(householdId, actorId);
     await this.recurrence.syncHousehold(householdId);
     const orm = this.prisma.db.orm.public;
-    const [tasks, assignments, completions, awards, members, series] = await Promise.all([
+    const [tasks, assignments, completions, awards, members, series, checklistItems] = await Promise.all([
       orm.Task.where({ householdId }).all(),
       orm.TaskAssignment.where({ householdId }).all(),
       orm.TaskCompletion.where({ householdId, reopenedAt: null }).all(),
@@ -37,6 +37,7 @@ export class TasksService {
         .include('user', (user) => user.select('id', 'name', 'username', 'email'))
         .all(),
       orm.TaskSeries.where({ householdId }).all(),
+      orm.TaskChecklistItem.where({ householdId }).all(),
     ]);
     const memberById = new Map(members.map((member) => [member.userId, member]));
     const memberName = (userId: string) => {
@@ -77,11 +78,25 @@ export class TasksService {
             .sort((left, right) => left.position - right.position)
             .map(({ userId, pointsAwarded, position }) => ({ userId, name: memberName(userId), pointsAwarded, position })),
         } : null,
+        checklistItems: checklistItems
+          .filter((item) => item.taskId === task.id)
+          .sort((left, right) => left.position - right.position)
+          .map((item) => ({
+            id: item.id,
+            content: item.content,
+            completed: item.completed,
+            position: item.position,
+            createdAt: item.createdAt,
+            completedBy: item.completedBy,
+            completedByName: item.completedBy ? memberName(item.completedBy) : null,
+            completedAt: item.completedAt,
+          })),
       };
     });
   }
 
   async create(dto: CreateTaskDto, actorId: string) {
+    if (dto.description !== undefined && dto.description !== null) this.validateDescription(dto.description);
     const assigneeIds = this.resolveAssigneeIds(dto.assigneeIds, dto.assigneeId);
     return this.prisma.db.transaction(async (tx) => {
       await this.requireActiveMember(dto.householdId, actorId, tx.orm);
@@ -111,6 +126,7 @@ export class TasksService {
         pointsAwardedTo,
       });
       await this.replaceAssignments(tx.orm, dto.householdId, task.id, assigneeIds);
+      if (dto.checklistItems !== undefined) await this.replaceChecklistItems(tx.orm, dto.householdId, task.id, dto.checklistItems);
       if (recurrence) {
         const anchorDate = dto.dueDate ?? localDateAt(new Date(), household.timeZone);
         const seriesId = await this.recurrence.createSeries(tx, task.id, dto.householdId, actorId, recurrence, anchorDate);
@@ -132,6 +148,7 @@ export class TasksService {
         throw new ConflictException('A completed task cannot be edited. Reopen it first.');
       }
       if (task.skippedAt) throw new ConflictException('Nie można edytować pominiętego wystąpienia.');
+      if (dto.description !== undefined && dto.description !== null) this.validateDescription(dto.description);
 
       const {
         assigneeId: legacyAssigneeId,
@@ -143,6 +160,7 @@ export class TasksService {
         recurrenceMode,
         recurrenceWeekdays,
         recurrenceScope,
+        checklistItems: requestedChecklistItems,
         ...taskFields
       } = dto;
       const assignmentsChanged = requestedAssigneeIds !== undefined || legacyAssigneeId !== undefined;
@@ -166,10 +184,19 @@ export class TasksService {
         ...(assigneeIds ? { assigneeId: assigneeIds[0] } : {}),
       });
       if (assigneeIds) await this.replaceAssignments(tx.orm, task.householdId, task.id, assigneeIds);
+      if (requestedChecklistItems !== undefined) {
+        await this.replaceChecklistItems(tx.orm, task.householdId, task.id, requestedChecklistItems);
+      }
       if (task.seriesId && recurrenceScope === 'THIS_AND_FUTURE') {
         const series = await tx.orm.public.TaskSeries.where({ id: task.seriesId }).forUpdate().first();
         const editedTask = updated ?? task;
         if (series) {
+          if (dto.description !== undefined) {
+            await tx.orm.public.TaskSeries.where({ id: series.id }).updateFirst({ templateDescription: editedTask.description, templateSnapshot: true });
+          }
+          if (requestedChecklistItems !== undefined) {
+            await this.replaceSeriesChecklistItems(tx.orm, task.householdId, series.id, requestedChecklistItems);
+          }
           const nextFrequency = dto.repetition ?? series.frequency;
           if (nextFrequency === 'NONE') {
             await tx.orm.public.TaskSeries.where({ id: series.id }).updateFirst({ active: false });
@@ -205,6 +232,9 @@ export class TasksService {
                 pointsAwardedTo: editedTask.pointsAwardedTo,
                 assigneeId: templateAssigneeIds[0] ?? task.assigneeId,
               });
+              if (requestedChecklistItems !== undefined) {
+                await this.replaceChecklistItems(tx.orm, task.householdId, occurrence.id, requestedChecklistItems);
+              }
               if (templateAssigneeIds.length > 0) await this.replaceAssignments(tx.orm, task.householdId, occurrence.id, templateAssigneeIds);
             }
           }
@@ -241,6 +271,8 @@ export class TasksService {
       for (const assignment of assignments) {
         await tx.orm.public.TaskAssignment.where({ id: assignment.id }).deleteFirst();
       }
+      const checklistItems = await tx.orm.public.TaskChecklistItem.where({ householdId: task.householdId, taskId: task.id }).all();
+      for (const item of checklistItems) await tx.orm.public.TaskChecklistItem.where({ id: item.id }).deleteFirst();
       return tx.orm.public.Task.where({ id }).deleteFirst();
     });
   }
@@ -476,6 +508,56 @@ export class TasksService {
     });
   }
 
+  async addChecklistItem(taskId: string, content: string, actorId: string) {
+    return this.prisma.db.transaction(async (tx) => {
+      const task = await this.requireChecklistTask(tx.orm, taskId, actorId);
+      await this.requireTaskEditor(task, actorId, tx.orm);
+      const normalized = this.validateChecklistContent(content);
+      const items = await tx.orm.public.TaskChecklistItem.where({ householdId: task.householdId, taskId }).all();
+      if (items.length >= 50) throw new BadRequestException('Lista może zawierać najwyżej 50 pozycji.');
+      const position = items.reduce((max, item) => Math.max(max, item.position), -1) + 1;
+      return tx.orm.public.TaskChecklistItem.create({
+        id: randomUUID(), householdId: task.householdId, taskId, content: normalized,
+        completed: false, position,
+      });
+    });
+  }
+
+  async updateChecklistItem(taskId: string, itemId: string, dto: { content?: string; completed?: boolean; position?: number }, actorId: string) {
+    return this.prisma.db.transaction(async (tx) => {
+      const task = await this.requireChecklistTask(tx.orm, taskId, actorId);
+      const item = await tx.orm.public.TaskChecklistItem.where({ householdId: task.householdId, taskId, id: itemId }).forUpdate().first();
+      if (!item) throw new NotFoundException('Pozycja checklisty nie istnieje.');
+      if (dto.completed !== undefined && dto.completed === item.completed && dto.content === undefined && dto.position === undefined) return item;
+      const editing = dto.content !== undefined || dto.position !== undefined;
+      if (editing) await this.requireTaskEditor(task, actorId, tx.orm);
+      if (dto.completed !== undefined) await this.requireTaskAssignee(task, actorId, tx.orm);
+      if (dto.content !== undefined) this.validateChecklistContent(dto.content);
+      if (dto.position !== undefined && (!Number.isInteger(dto.position) || dto.position < 0 || dto.position >= 50)) {
+        throw new BadRequestException('Nieprawidłowa kolejność pozycji checklisty.');
+      }
+      return tx.orm.public.TaskChecklistItem.where({ id: itemId }).updateFirst({
+        ...(dto.content !== undefined ? { content: this.validateChecklistContent(dto.content) } : {}),
+        ...(dto.position !== undefined ? { position: dto.position } : {}),
+        ...(dto.completed !== undefined ? {
+          completed: dto.completed,
+          completedBy: dto.completed ? actorId : null,
+          completedAt: dto.completed ? new Date().toISOString() : null,
+        } : {}),
+      });
+    });
+  }
+
+  async removeChecklistItem(taskId: string, itemId: string, actorId: string) {
+    return this.prisma.db.transaction(async (tx) => {
+      const task = await this.requireChecklistTask(tx.orm, taskId, actorId);
+      await this.requireTaskEditor(task, actorId, tx.orm);
+      const item = await tx.orm.public.TaskChecklistItem.where({ householdId: task.householdId, taskId, id: itemId }).forUpdate().first();
+      if (!item) throw new NotFoundException('Pozycja checklisty nie istnieje.');
+      return tx.orm.public.TaskChecklistItem.where({ id: itemId }).deleteFirst();
+    });
+  }
+
   async getBalance(householdId: string, actorId: string) {
     await this.requireActiveMember(householdId, actorId);
     const balance = await this.prisma.db.orm.public.HouseholdPoints.where({
@@ -544,6 +626,94 @@ export class TasksService {
         assignedAt,
       });
     }
+  }
+
+  private async replaceChecklistItems(
+    orm: typeof this.prisma.db.orm,
+    householdId: string,
+    taskId: string,
+    contents: string[],
+  ) {
+    if (contents.length > 50) throw new BadRequestException('Lista może zawierać najwyżej 50 pozycji.');
+    const normalized = contents.map((content) => this.validateChecklistContent(content));
+    const existing = (await orm.public.TaskChecklistItem.where({ householdId, taskId }).all())
+      .sort((left, right) => left.position - right.position);
+    const matches: Array<(typeof existing)[number] | undefined> = [];
+    const unused = new Set(existing.map((item) => item.id));
+    for (const [position, content] of normalized.entries()) {
+      const exact = existing.find((item) => unused.has(item.id) && item.content === content);
+      const match = exact ?? (existing[position] && unused.has(existing[position].id) ? existing[position] : undefined);
+      matches.push(match);
+      if (match) unused.delete(match.id);
+    }
+    // Move existing rows out of the visible position range first so reordering
+    // cannot collide with the per-task unique position constraint.
+    for (const [index, item] of existing.entries()) {
+      await orm.public.TaskChecklistItem.where({ id: item.id }).updateFirst({ position: 50 + index });
+    }
+    for (const [position, content] of normalized.entries()) {
+      const match = matches[position];
+      if (match) {
+        await orm.public.TaskChecklistItem.where({ id: match.id }).updateFirst({ content, position });
+      } else {
+        await orm.public.TaskChecklistItem.create({
+          id: randomUUID(), householdId, taskId, content, position,
+          completed: false, completedBy: null, completedAt: null,
+        });
+      }
+    }
+    for (const item of existing) if (unused.has(item.id)) await orm.public.TaskChecklistItem.where({ id: item.id }).deleteFirst();
+  }
+
+  private async replaceSeriesChecklistItems(
+    orm: typeof this.prisma.db.orm,
+    householdId: string,
+    seriesId: string,
+    contents: string[],
+  ) {
+    if (contents.length > 50) throw new BadRequestException('Lista może zawierać najwyżej 50 pozycji.');
+    const normalized = contents.map((content) => this.validateChecklistContent(content));
+    const existing = await orm.public.TaskSeriesChecklistItem.where({ householdId, seriesId }).all();
+    for (const item of existing) await orm.public.TaskSeriesChecklistItem.where({ id: item.id }).deleteFirst();
+    for (const [position, content] of normalized.entries()) {
+      await orm.public.TaskSeriesChecklistItem.create({ id: randomUUID(), householdId, seriesId, content, position });
+    }
+  }
+
+  private validateChecklistContent(content: string) {
+    if (typeof content !== 'string') throw new BadRequestException('Treść pozycji musi być tekstem.');
+    const normalized = content.trim();
+    if (normalized.length < 1 || normalized.length > 300) {
+      throw new BadRequestException('Treść pozycji checklisty musi mieć od 1 do 300 znaków.');
+    }
+    return normalized;
+  }
+
+  private validateDescription(description: string) {
+    if (description.length > 10_000) throw new BadRequestException('Notatka może mieć maksymalnie 10 000 znaków.');
+  }
+
+  private async requireChecklistTask(orm: typeof this.prisma.db.orm, taskId: string, actorId: string) {
+    const task = await orm.public.Task.where({ id: taskId }).forUpdate().first();
+    if (!task) throw new NotFoundException('Task not found.');
+    await this.requireActiveMember(task.householdId, actorId, orm);
+    if (task.status === 'COMPLETED' || task.skippedAt) {
+      throw new ConflictException('Checklistę można zmieniać tylko w aktywnym wystąpieniu.');
+    }
+    return task;
+  }
+
+  private async requireTaskEditor(task: { createdBy: string; householdId: string }, actorId: string, orm: typeof this.prisma.db.orm) {
+    const member = await this.requireActiveMember(task.householdId, actorId, orm);
+    if (task.createdBy !== actorId && member.role === 'MEMBER') {
+      throw new ForbiddenException('Tylko autor zadania lub administrator może edytować checklistę.');
+    }
+    return member;
+  }
+
+  private async requireTaskAssignee(task: { id: string; householdId: string }, actorId: string, orm: typeof this.prisma.db.orm) {
+    const assignment = await orm.public.TaskAssignment.where({ householdId: task.householdId, taskId: task.id, userId: actorId }).first();
+    if (!assignment) throw new ForbiddenException('Checklistę może odhaczać tylko przypisana osoba.');
   }
 
   private async requireActiveMember(

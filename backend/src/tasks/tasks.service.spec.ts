@@ -25,7 +25,7 @@ describe('TasksService', () => {
     };
     const prismaService = {
       db: {
-        orm: { public: { Task: taskCollection, TaskAssignment: emptyCollection, TaskCompletion: emptyCollection, TaskCompletionAward: emptyCollection, HouseholdMember: memberList, TaskSeries: emptyCollection } },
+        orm: { public: { Task: taskCollection, TaskAssignment: emptyCollection, TaskChecklistItem: emptyCollection, TaskCompletion: emptyCollection, TaskCompletionAward: emptyCollection, HouseholdMember: memberList, TaskSeries: emptyCollection } },
       },
     } as unknown as PrismaService;
     const pointsLedger = {
@@ -46,7 +46,7 @@ describe('TasksService', () => {
 
   it('scopes task listing to the requested household after checking membership', async () => {
     await expect(service.findAll('home-1', 'user-1')).resolves.toEqual([
-      { id: 'task-1', householdId: 'home-1', recurrence: null, assigneeIds: [], assignees: [], completion: null },
+      { id: 'task-1', householdId: 'home-1', recurrence: null, assigneeIds: [], assignees: [], completion: null, checklistItems: [] },
     ]);
   });
 

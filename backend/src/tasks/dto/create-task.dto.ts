@@ -12,6 +12,8 @@ import {
   IsUUID,
   Min,
   Max,
+  MaxLength,
+  ArrayMaxSize,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -32,7 +34,15 @@ export class CreateTaskDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(10000)
   description?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(300, { each: true })
+  checklistItems?: string[];
 
   @IsOptional()
   @IsIn(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'])

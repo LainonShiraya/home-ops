@@ -40,6 +40,10 @@
       "model": "TaskAssignment",
       "namespace": "public"
     },
+    "TaskChecklistItem": {
+      "model": "TaskChecklistItem",
+      "namespace": "public"
+    },
     "TaskCompletion": {
       "model": "TaskCompletion",
       "namespace": "public"
@@ -50,6 +54,10 @@
     },
     "TaskSeries": {
       "model": "TaskSeries",
+      "namespace": "public"
+    },
+    "TaskSeriesChecklistItem": {
+      "model": "TaskSeriesChecklistItem",
       "namespace": "public"
     },
     "User": {
@@ -697,6 +705,23 @@
                 },
                 "to": {
                   "model": "Task",
+                  "namespace": "public"
+                }
+              },
+              "completedChecklistItems": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "completedBy"
+                  ]
+                },
+                "to": {
+                  "model": "TaskChecklistItem",
                   "namespace": "public"
                 }
               },
@@ -1895,6 +1920,23 @@
                   "namespace": "public"
                 }
               },
+              "checklistItems": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "taskId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskChecklistItem",
+                  "namespace": "public"
+                }
+              },
               "completions": {
                 "cardinality": "1:N",
                 "on": {
@@ -2183,6 +2225,144 @@
               },
               "namespaceId": "public",
               "table": "TaskAssignment"
+            }
+          },
+          "TaskChecklistItem": {
+            "fields": {
+              "completed": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "completedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "completedBy": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "content": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "taskId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "completer": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "completedBy"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "HouseholdMember",
+                  "namespace": "public"
+                }
+              },
+              "task": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "taskId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Task",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "completed": {
+                  "column": "completed"
+                },
+                "completedAt": {
+                  "column": "completedAt"
+                },
+                "completedBy": {
+                  "column": "completedBy"
+                },
+                "content": {
+                  "column": "content"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "taskId": {
+                  "column": "taskId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskChecklistItem"
             }
           },
           "TaskCompletion": {
@@ -2660,6 +2840,20 @@
                   "kind": "scalar"
                 }
               },
+              "templateDescription": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "templateSnapshot": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "templateTaskId": {
                 "nullable": false,
                 "type": {
@@ -2686,6 +2880,23 @@
               }
             },
             "relations": {
+              "checklistTemplateItems": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "seriesId"
+                  ]
+                },
+                "to": {
+                  "model": "TaskSeriesChecklistItem",
+                  "namespace": "public"
+                }
+              },
               "creatorMembership": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -2791,6 +3002,12 @@
                 "nextOccurrenceDate": {
                   "column": "nextOccurrenceDate"
                 },
+                "templateDescription": {
+                  "column": "templateDescription"
+                },
+                "templateSnapshot": {
+                  "column": "templateSnapshot"
+                },
                 "templateTaskId": {
                   "column": "templateTaskId"
                 },
@@ -2803,6 +3020,96 @@
               },
               "namespaceId": "public",
               "table": "TaskSeries"
+            }
+          },
+          "TaskSeriesChecklistItem": {
+            "fields": {
+              "content": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "householdId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "seriesId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "series": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "householdId",
+                    "seriesId"
+                  ],
+                  "targetFields": [
+                    "householdId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "TaskSeries",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "content": {
+                  "column": "content"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "householdId": {
+                  "column": "householdId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "position": {
+                  "column": "position"
+                },
+                "seriesId": {
+                  "column": "seriesId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "TaskSeriesChecklistItem"
             }
           },
           "User": {
@@ -5024,6 +5331,160 @@
                 }
               ]
             },
+            "TaskChecklistItem": {
+              "checks": [
+                {
+                  "expression": "(\"completed\" = false AND \"completedBy\" IS NULL AND \"completedAt\" IS NULL) OR (\"completed\" = true AND \"completedBy\" IS NOT NULL AND \"completedAt\" IS NOT NULL)",
+                  "name": "TaskChecklistItem_completion_consistent_d3927182",
+                  "prefix": "TaskChecklistItem_completion_consistent"
+                },
+                {
+                  "expression": "length(btrim(\"content\")) BETWEEN 1 AND 300",
+                  "name": "TaskChecklistItem_content_length_31944469",
+                  "prefix": "TaskChecklistItem_content_length"
+                },
+                {
+                  "expression": "\"position\" >= 0",
+                  "name": "TaskChecklistItem_position_nonnegative_f43e8efc",
+                  "prefix": "TaskChecklistItem_position_nonnegative"
+                }
+              ],
+              "columns": {
+                "completed": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "completedAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true
+                },
+                "completedBy": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "content": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "taskId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskChecklistItem_householdId_completedBy_idx_39bec3f7"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "completedBy"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskChecklistItem"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "HouseholdMember"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "TaskChecklistItem_householdId_taskId_idx_60311162"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "taskId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskChecklistItem"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Task"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "completedBy"
+                  ],
+                  "name": "TaskChecklistItem_householdId_completedBy_idx_39bec3f7",
+                  "prefix": "TaskChecklistItem_householdId_completedBy_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId"
+                  ],
+                  "name": "TaskChecklistItem_householdId_taskId_idx_60311162",
+                  "prefix": "TaskChecklistItem_householdId_taskId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "taskId",
+                    "position"
+                  ]
+                }
+              ]
+            },
             "TaskCompletion": {
               "checks": [
                 {
@@ -5619,6 +6080,20 @@
                   "dataType": "pg/date",
                   "nullable": true
                 },
+                "templateDescription": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "templateSnapshot": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "templateTaskId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -5756,6 +6231,105 @@
                   "columns": [
                     "householdId",
                     "id"
+                  ]
+                }
+              ]
+            },
+            "TaskSeriesChecklistItem": {
+              "checks": [
+                {
+                  "expression": "length(btrim(\"content\")) BETWEEN 1 AND 300",
+                  "name": "TaskSeriesChecklistItem_content_length_31944469",
+                  "prefix": "TaskSeriesChecklistItem_content_length"
+                },
+                {
+                  "expression": "\"position\" >= 0",
+                  "name": "TaskSeriesChecklistItem_position_nonnegative_f43e8efc",
+                  "prefix": "TaskSeriesChecklistItem_position_nonnegative"
+                }
+              ],
+              "columns": {
+                "content": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-string@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "householdId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "seriesId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "householdId",
+                      "seriesId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskSeriesChecklistItem"
+                  },
+                  "target": {
+                    "columns": [
+                      "householdId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "TaskSeries"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "householdId",
+                    "seriesId"
+                  ],
+                  "name": "TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608",
+                  "prefix": "TaskSeriesChecklistItem_householdId_seriesId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "householdId",
+                    "seriesId",
+                    "position"
                   ]
                 }
               ]
@@ -5984,7 +6558,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "964498e6f7ebb2a44c936a2093d574ca523e92b9d0adca9a654eea70e02ea1aa"
+    "storageHash": "ed818fe38e6f6e42062ef388fadccbbf7735c53f061ae94dc7f69f26ba2c08e5"
   },
   "execution": {
     "executionHash": "1d4632670cf87755cbb25db510d7cdbe68794e605ad863bc59cac3269ce91cd9",
