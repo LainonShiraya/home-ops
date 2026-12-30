@@ -21,8 +21,8 @@ function DashboardPage() {
   const { isTaskModalOpen, openTaskModal, closeTaskModal } = useTaskUI();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
-  const { tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus, skipTask, restoreSkippedTask, stopRecurrence } =
-    useTasks();
+  const { tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus, skipTask, restoreSkippedTask, stopRecurrence,
+    setChecklistCompletion, addChecklistItem, updateChecklistItem, deleteChecklistItem } = useTasks();
   const [actionError, setActionError] = useState("");
   const [isDeletingTask, setIsDeletingTask] = useState(false);
   useEffect(() => {
@@ -176,6 +176,10 @@ function DashboardPage() {
               onSkip={(taskId) => { void handleSkipTask(taskId); }}
               onRestoreSkipped={(taskId) => { void handleRestoreSkippedTask(taskId); }}
               onStopRecurrence={(taskId) => { void handleStopRecurrence(taskId); }}
+              onChecklistCompletion={setChecklistCompletion}
+              onAddChecklistItem={addChecklistItem}
+              onUpdateChecklistItem={updateChecklistItem}
+              onDeleteChecklistItem={deleteChecklistItem}
             />
           ))}
         </div>)}

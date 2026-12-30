@@ -1,0 +1,393 @@
+[
+  {
+    "id": "table.TaskSeriesChecklistItem",
+    "label": "Create table \"TaskSeriesChecklistItem\"",
+    "summary": "Creates table \"TaskSeriesChecklistItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "TaskSeriesChecklistItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"TaskSeriesChecklistItem\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeriesChecklistItem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"TaskSeriesChecklistItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"TaskSeriesChecklistItem\"",
+        "sql": "CREATE TABLE \"public\".\"TaskSeriesChecklistItem\" (\n  \"content\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"householdId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"position\" int4 NOT NULL,\n  \"seriesId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"TaskSeriesChecklistItem_content_length_31944469\" CHECK (length(btrim(\"content\")) BETWEEN 1 AND 300),\n  CONSTRAINT \"TaskSeriesChecklistItem_position_nonnegative_f43e8efc\" CHECK (\"position\" >= 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"TaskSeriesChecklistItem\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeriesChecklistItem\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"TaskSeriesChecklistItem\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.TaskSeries.templateDescription",
+    "label": "Add column \"templateDescription\" to \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "templateDescription",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"templateDescription\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateDescription"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"templateDescription\" on \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"templateDescription\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeries\" ADD COLUMN \"templateDescription\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"templateDescription\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateDescription"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"templateDescription\" on \"TaskSeries\""
+        }
+      },
+      {
+        "description": "verify column \"templateDescription\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateDescription",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.TaskSeries.templateSnapshot",
+    "label": "Add column \"templateSnapshot\" to \"TaskSeries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "templateSnapshot",
+        "table": "TaskSeries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"templateSnapshot\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateSnapshot"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"templateSnapshot\" on \"TaskSeries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"templateSnapshot\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeries\" ADD COLUMN \"templateSnapshot\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"templateSnapshot\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateSnapshot"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"templateSnapshot\" on \"TaskSeries\""
+        }
+      },
+      {
+        "description": "verify column \"templateSnapshot\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateSnapshot",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"templateSnapshot\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "TaskSeries",
+          "templateSnapshot",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.TaskSeriesChecklistItem.TaskSeriesChecklistItem_householdId_seriesId_position_key",
+    "label": "Add unique constraint on \"TaskSeriesChecklistItem\" (householdId, seriesId, position)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "TaskSeriesChecklistItem_householdId_seriesId_position_key",
+        "table": "TaskSeriesChecklistItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"TaskSeriesChecklistItem_householdId_seriesId_position_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskSeriesChecklistItem_householdId_seriesId_position_key",
+          "public",
+          "\"public\".\"TaskSeriesChecklistItem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"TaskSeriesChecklistItem_householdId_seriesId_position_key\" on \"TaskSeriesChecklistItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"TaskSeriesChecklistItem_householdId_seriesId_position_key\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeriesChecklistItem\" ADD CONSTRAINT \"TaskSeriesChecklistItem_householdId_seriesId_position_key\" UNIQUE (\"householdId\", \"seriesId\", \"position\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"TaskSeriesChecklistItem_householdId_seriesId_position_key\" exists on (householdId, seriesId, position)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "TaskSeriesChecklistItem_householdId_seriesId_position_key",
+          "public",
+          "\"public\".\"TaskSeriesChecklistItem\"",
+          "u",
+          "[\"householdId\",\"seriesId\",\"position\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TaskSeriesChecklistItem.TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608",
+    "label": "Create index \"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\" on \"TaskSeriesChecklistItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608",
+        "table": "TaskSeriesChecklistItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\"",
+        "sql": "CREATE INDEX \"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\" ON \"public\".\"TaskSeriesChecklistItem\" (\"householdId\", \"seriesId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\" exists on \"TaskSeriesChecklistItem\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TaskSeriesChecklistItem_householdId_seriesId_idx_15ca1608\"",
+          "i",
+          "I",
+          "\"public\".\"TaskSeriesChecklistItem\"",
+          "btree",
+          "[\"householdId\",\"seriesId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TaskSeriesChecklistItem.TaskSeriesChecklistItem_householdId_seriesId_fkey",
+    "label": "Add foreign key \"TaskSeriesChecklistItem_householdId_seriesId_fkey\" on \"TaskSeriesChecklistItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TaskSeriesChecklistItem_householdId_seriesId_fkey",
+        "table": "TaskSeriesChecklistItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TaskSeriesChecklistItem_householdId_seriesId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TaskSeriesChecklistItem_householdId_seriesId_fkey",
+          "public",
+          "\"public\".\"TaskSeriesChecklistItem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TaskSeriesChecklistItem_householdId_seriesId_fkey\" on \"TaskSeriesChecklistItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TaskSeriesChecklistItem_householdId_seriesId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TaskSeriesChecklistItem\"\nADD CONSTRAINT \"TaskSeriesChecklistItem_householdId_seriesId_fkey\"\nFOREIGN KEY (\"householdId\", \"seriesId\")\nREFERENCES \"public\".\"TaskSeries\" (\"householdId\", \"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TaskSeriesChecklistItem_householdId_seriesId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TaskSeriesChecklistItem_householdId_seriesId_fkey",
+          "public",
+          "\"public\".\"TaskSeriesChecklistItem\"",
+          "f",
+          "[\"householdId\",\"seriesId\"]",
+          "\"public\".\"TaskSeries\"",
+          "[\"householdId\",\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data_migration.snapshot-existing-task-series-template",
+    "label": "Data transform: snapshot-existing-task-series-template",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "Check snapshot-existing-task-series-template has work to do",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"pending\"\n          FROM \"public\".\"TaskSeries\" s\n          WHERE s.\"templateSnapshot\" = false\n          LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run snapshot-existing-task-series-template",
+        "sql": "UPDATE \"public\".\"TaskSeries\" s\n            SET \"templateDescription\" = t.\"description\", \"templateSnapshot\" = true\n            FROM \"public\".\"Task\" t\n            WHERE t.\"householdId\" = s.\"householdId\"\n              AND t.\"id\" = s.\"templateTaskId\"\n              AND s.\"templateSnapshot\" = false",
+        "params": []
+      },
+      {
+        "description": "Run snapshot-existing-task-series-template",
+        "sql": "INSERT INTO \"public\".\"TaskSeriesChecklistItem\"\n              (\"id\", \"householdId\", \"seriesId\", \"content\", \"position\", \"createdAt\")\n            SELECT 'series-checklist:' || i.\"id\", i.\"householdId\", s.\"id\", i.\"content\", i.\"position\", i.\"createdAt\"\n            FROM \"public\".\"TaskSeries\" s\n            JOIN \"public\".\"TaskChecklistItem\" i\n              ON i.\"householdId\" = s.\"householdId\" AND i.\"taskId\" = s.\"templateTaskId\"\n            WHERE s.\"templateSnapshot\" = true\n              AND NOT EXISTS (\n                SELECT 1 FROM \"public\".\"TaskSeriesChecklistItem\" saved\n                WHERE saved.\"householdId\" = s.\"householdId\"\n                  AND saved.\"seriesId\" = s.\"id\" AND saved.\"position\" = i.\"position\"\n              )\n            ON CONFLICT (\"id\") DO NOTHING",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify snapshot-existing-task-series-template resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"pending\"\n          FROM \"public\".\"TaskSeries\" s\n          WHERE s.\"templateSnapshot\" = false\n          LIMIT 1) AS ok",
+        "params": []
+      }
+    ]
+  },
+  {
+    "id": "data_migration.snapshot-existing-task-series-template",
+    "label": "Data transform: snapshot-existing-task-series-template",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "Check snapshot-existing-task-series-template has work to do",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"pending\"\n          FROM \"public\".\"TaskSeries\" s\n          WHERE s.\"templateSnapshot\" = false\n          LIMIT 1) AS ok",
+        "params": []
+      }
+    ],
+    "execute": [
+      {
+        "description": "Run snapshot-existing-task-series-template",
+        "sql": "UPDATE \"public\".\"TaskSeries\" s\n            SET \"templateDescription\" = t.\"description\", \"templateSnapshot\" = true\n            FROM \"public\".\"Task\" t\n            WHERE t.\"householdId\" = s.\"householdId\"\n              AND t.\"id\" = s.\"templateTaskId\"\n              AND s.\"templateSnapshot\" = false",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify snapshot-existing-task-series-template resolved all violations",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"pending\"\n          FROM \"public\".\"TaskSeries\" s\n          WHERE s.\"templateSnapshot\" = false\n          LIMIT 1) AS ok",
+        "params": []
+      }
+    ]
+  }
+]

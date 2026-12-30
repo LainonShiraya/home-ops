@@ -71,6 +71,8 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
   const [recurrenceMode, setRecurrenceMode] = useState<TaskRecurrenceMode>(initialValues?.recurrence?.mode ?? "FIXED_SCHEDULE");
   const [recurrenceWeekdays, setRecurrenceWeekdays] = useState<number[]>(initialValues?.recurrence?.weekdays ?? []);
   const [recurrenceScope, setRecurrenceScope] = useState<"THIS" | "THIS_AND_FUTURE">("THIS");
+  const [checklistItems, setChecklistItems] = useState<string[]>(initialValues?.checklistItems?.map((item) => item.content) ?? []);
+  const [newChecklistItem, setNewChecklistItem] = useState("");
 
   const [formState, formAction] = useActionState(
     async (
@@ -105,6 +107,7 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         recurrenceMode,
         recurrenceWeekdays: selectedRepetition === "weekly" && recurrenceMode === "FIXED_SCHEDULE" ? recurrenceWeekdays : [],
         recurrenceScope: initialValues?.recurrence ? recurrenceScope : undefined,
+        checklistItems: checklistItems.map((item) => item.trim()).filter(Boolean),
       };
 
       try {
@@ -158,9 +161,44 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
       </div>
 
       <div>
-        <label htmlFor="description" className="mb-2 block text-sm font-medium text-slate-700">Opis (opcjonalnie)</label>
-        <textarea id="description" name="description" rows={2} defaultValue={initialValues?.description ?? ""} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+        <label htmlFor="description" className="mb-2 block text-sm font-medium text-slate-700">Notatka (opcjonalnie)</label>
+        <textarea id="description" name="description" rows={3} maxLength={10000} defaultValue={initialValues?.description ?? ""} placeholder="Dodatkowe instrukcje lub szczegóły" className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
       </div>
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-slate-700">Checklista (opcjonalnie)</legend>
+        {checklistItems.length > 0 && <ol className="space-y-2">
+          {checklistItems.map((item, index) => <li key={index} className="flex items-center gap-2">
+            <input aria-label={`Pozycja checklisty ${index + 1}`} maxLength={300} value={item} onChange={(event) => setChecklistItems((rows) => rows.map((row, rowIndex) => rowIndex === index ? event.target.value : row))} className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            <button type="button" aria-label={`Usuń pozycję ${index + 1}`} onClick={() => setChecklistItems((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} className="min-h-11 min-w-11 rounded-xl border border-slate-200 text-lg text-slate-600 hover:bg-slate-50">×</button>
+          </li>)}
+        </ol>}
+        {checklistItems.length < 50 && <div className="flex gap-2">
+          <input aria-label="Nowa pozycja checklisty" maxLength={300} value={newChecklistItem} onPaste={(event) => {
+            const pasted = event.clipboardData.getData("text");
+            if (!pasted.includes("\n")) return;
+            event.preventDefault();
+            const lines = pasted.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            setChecklistItems((items) => [...items, ...lines].slice(0, 50));
+            setNewChecklistItem("");
+          }} onChange={(event) => {
+            const value = event.target.value;
+            if (!value.includes("\n")) { setNewChecklistItem(value); return; }
+            const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            setChecklistItems((items) => [...items, ...lines].slice(0, 50));
+            setNewChecklistItem("");
+          }} onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              const value = newChecklistItem.trim();
+              if (value && checklistItems.length < 50) setChecklistItems((items) => [...items, value]);
+              setNewChecklistItem("");
+            }
+          }} placeholder="Dodaj pozycję i naciśnij Enter" className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+          <button type="button" onClick={() => { const value = newChecklistItem.trim(); if (value && checklistItems.length < 50) setChecklistItems((items) => [...items, value]); setNewChecklistItem(""); }} className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-700 hover:bg-slate-200">Dodaj</button>
+        </div>}
+        <p className="text-xs text-slate-500">Maksymalnie 50 pozycji, do 300 znaków każda. Wklej kilka linii, aby dodać je osobno.</p>
+      </fieldset>
 
       {/* Category */}
 

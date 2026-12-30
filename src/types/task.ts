@@ -46,6 +46,18 @@ export type Task = {
   pointsAwardedTo?: string;
   createdBy: string;
   completion?: TaskCompletionSummary | null;
+  checklistItems?: TaskChecklistItem[];
+};
+
+export type TaskChecklistItem = {
+  id: string;
+  content: string;
+  completed: boolean;
+  position: number;
+  createdAt: string;
+  completedBy: string | null;
+  completedByName?: string | null;
+  completedAt: string | null;
 };
 
 export type TaskAssignee = { id: string; name: string; active: boolean };
@@ -68,5 +80,6 @@ export type TaskInput = {
   recurrenceWeekdays: number[]
   recurrenceScope?: "THIS" | "THIS_AND_FUTURE"
   assigneeIds: string[]
+  checklistItems: string[]
 }
 

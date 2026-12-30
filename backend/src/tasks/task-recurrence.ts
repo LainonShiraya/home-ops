@@ -104,5 +104,3 @@ export function firstFixedScheduleDateOnOrAfter(input: {
   if (Number.isNaN(previous.getTime())) throw new RangeError('Data harmonogramu jest nieprawidłowa.');
   return nextFixedScheduleDate({ ...input, afterDate: formatDate(previous) });
 }
-
-\n

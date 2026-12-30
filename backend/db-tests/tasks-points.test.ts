@@ -61,11 +61,13 @@ async function createFixture(initialBalance = 25, pointsAwarded = 10): Promise<F
 }
 
 async function removeFixture(fixture: Fixture) {
+  await client.query('DELETE FROM "TaskChecklistItem" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "PointsTransaction" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "TaskCompletionAward" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "TaskCompletion" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "TaskAssignment" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('UPDATE "Task" SET "seriesId" = NULL, "occurrenceDate" = NULL WHERE "householdId" = $1', [fixture.householdId]);
+  await client.query('DELETE FROM "TaskSeriesChecklistItem" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "TaskSeries" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "Task" WHERE "householdId" = $1', [fixture.householdId]);
   await client.query('DELETE FROM "HouseholdPoints" WHERE "householdId" = $1', [fixture.householdId]);
@@ -387,6 +389,152 @@ describe('task completion and points ledger on PostgreSQL', () => {
       await expect(tasks.update(created.id, { dueDate: '2028-03-01' }, fixture.userId)).rejects.toBeInstanceOf(ConflictException);
       const history = await client.query('SELECT count(*)::int AS count FROM "TaskCompletion" WHERE "taskId" = $1', [created.id]);
       expect(history.rows[0].count).toBe(1);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('creates tasks with an optional note and an ordered checklist, then edits and removes individual items', async () => {
+    const fixture = await createFixture(11, 0);
+    try {
+      const bare = await tasks.create({ householdId: fixture.householdId, title: 'Bare', category: 'HOME', priority: 'LOW', assigneeIds: [fixture.userId] }, fixture.userId);
+      expect(bare.description).toBeNull();
+      const task = await tasks.create({ householdId: fixture.householdId, title: 'Shop', category: 'HOME', priority: 'LOW', description: 'First line\nSecond line', checklistItems: ['Bread', 'Milk'], assigneeIds: [fixture.userId] }, fixture.userId);
+      const listed = await tasks.findAll(fixture.householdId, fixture.userId) as Array<{ id: string; description: string | null; checklistItems: Array<{ id: string; content: string; position: number; completed: boolean }> }>;
+      const saved = listed.find((row) => row.id === task.id)!;
+      expect(saved.description).toBe('First line\nSecond line');
+      expect(saved.checklistItems.map((item) => [item.content, item.position, item.completed])).toEqual([['Bread', 0, false], ['Milk', 1, false]]);
+      const added = await tasks.addChecklistItem(task.id, 'Tea', fixture.userId);
+      expect(added.content).toBe('Tea');
+
+      const firstId = saved.checklistItems[0].id;
+      await tasks.updateChecklistItem(task.id, firstId, { content: 'Wholegrain bread' }, fixture.userId);
+      await tasks.updateChecklistItem(task.id, firstId, { completed: true }, fixture.userId);
+      await tasks.update(task.id, { checklistItems: ['Milk', 'Wholegrain bread', 'Eggs'], description: null }, fixture.userId);
+      const afterEdit = await tasks.findAll(fixture.householdId, fixture.userId) as typeof listed;
+      expect(afterEdit.find((row) => row.id === task.id)?.description).toBeNull();
+      expect(afterEdit.find((row) => row.id === task.id)?.checklistItems.map((item) => [item.content, item.completed])).toEqual([['Milk', false], ['Wholegrain bread', true], ['Eggs', false]]);
+      const currentItems = afterEdit.find((row) => row.id === task.id)!.checklistItems;
+      await tasks.removeChecklistItem(task.id, currentItems[2].id, fixture.userId);
+      await expect(tasks.update(task.id, { description: 'x'.repeat(10_001) }, fixture.userId)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(tasks.addChecklistItem(task.id, ' '.repeat(2), fixture.userId)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(tasks.addChecklistItem(task.id, 'x'.repeat(301), fixture.userId)).rejects.toBeInstanceOf(BadRequestException);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('lets assigned members set checklist state idempotently and concurrently without overwriting other items', async () => {
+    const fixture = await createFixture(7, 0);
+    const otherHousehold = await createFixture(0, 0);
+    try {
+      await client.query('INSERT INTO "TaskAssignment" ("id", "householdId", "taskId", "userId", "position") VALUES ($1, $2, $3, $4, 1)', [randomUUID(), fixture.householdId, fixture.taskId, fixture.otherUserId]);
+      await tasks.update(fixture.taskId, { checklistItems: ['One', 'Two'] }, fixture.userId);
+      const listed = await tasks.findAll(fixture.householdId, fixture.userId) as Array<{ id: string; checklistItems: Array<{ id: string; completed: boolean }> }>;
+      const items = listed.find((row) => row.id === fixture.taskId)!.checklistItems;
+      await Promise.all([
+        tasks.updateChecklistItem(fixture.taskId, items[0].id, { completed: true }, fixture.userId),
+        tasks.updateChecklistItem(fixture.taskId, items[1].id, { completed: true }, fixture.otherUserId),
+      ]);
+      const beforeRetry = await client.query('SELECT "completedAt", "completedBy" FROM "TaskChecklistItem" WHERE "id" = $1', [items[0].id]);
+      await tasks.updateChecklistItem(fixture.taskId, items[0].id, { completed: true }, fixture.userId);
+      const afterRetry = await client.query('SELECT "completedAt", "completedBy" FROM "TaskChecklistItem" WHERE "id" = $1', [items[0].id]);
+      expect(afterRetry.rows).toEqual(beforeRetry.rows);
+      const state = await client.query('SELECT "id", "completed", "completedBy", "completedAt" FROM "TaskChecklistItem" WHERE "taskId" = $1 ORDER BY "position"', [fixture.taskId]);
+      expect(state.rows).toHaveLength(2);
+      expect(state.rows.every((row) => row.completed && row.completedAt && row.completedBy)).toBe(true);
+      await tasks.updateChecklistItem(fixture.taskId, items[1].id, { completed: false }, fixture.otherUserId);
+      await expect(tasks.updateChecklistItem(fixture.taskId, items[1].id, { content: 'Unauthorized' }, fixture.otherUserId)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(tasks.updateChecklistItem(fixture.taskId, items[1].id, { completed: true }, randomUUID())).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(tasks.updateChecklistItem(fixture.taskId, items[0].id, { completed: false }, otherHousehold.userId)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(await balance(fixture)).toBe(7);
+      const ledger = await client.query('SELECT count(*)::int AS count FROM "PointsTransaction" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(ledger.rows[0].count).toBe(0);
+    } finally {
+      await removeFixture(fixture);
+      await removeFixture(otherHousehold);
+    }
+  });
+
+  it('keeps checklist state across completion and reopening while checklist changes add no point transactions', async () => {
+    const fixture = await createFixture(4, 6);
+    try {
+      await tasks.update(fixture.taskId, { checklistItems: ['Keep this state'] }, fixture.userId);
+      const listed = await tasks.findAll(fixture.householdId, fixture.userId) as Array<{ id: string; checklistItems: Array<{ id: string; completed: boolean }> }>;
+      const itemId = listed.find((row) => row.id === fixture.taskId)!.checklistItems[0].id;
+      await tasks.updateChecklistItem(fixture.taskId, itemId, { completed: true }, fixture.userId);
+      await tasks.complete(fixture.taskId, fixture.userId, randomUUID());
+      await expect(tasks.updateChecklistItem(fixture.taskId, itemId, { completed: false }, fixture.userId)).rejects.toBeInstanceOf(ConflictException);
+      await tasks.reopen(fixture.taskId, fixture.userId, randomUUID());
+      const item = await client.query('SELECT "completed" FROM "TaskChecklistItem" WHERE "id" = $1', [itemId]);
+      expect(item.rows[0].completed).toBe(true);
+      expect(await balance(fixture)).toBe(4);
+      const transactions = await client.query('SELECT count(*)::int AS count FROM "PointsTransaction" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(transactions.rows[0].count).toBe(2);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('copies fresh unchecked checklist items to after-completion and skipped occurrences with unique IDs', async () => {
+    const fixture = await createFixture(2, 5);
+    try {
+      await tasks.update(fixture.taskId, { checklistItems: ['Pack', 'Check'] }, fixture.userId);
+      let listed = await tasks.findAll(fixture.householdId, fixture.userId) as Array<{ id: string; checklistItems: Array<{ id: string; content: string; completed: boolean }> }>;
+      const templateItems = listed.find((row) => row.id === fixture.taskId)!.checklistItems;
+      await tasks.updateChecklistItem(fixture.taskId, templateItems[0].id, { completed: true }, fixture.userId);
+      await configureRecurrence(fixture, 'AFTER_COMPLETION', 2);
+      await tasks.complete(fixture.taskId, fixture.userId, randomUUID());
+      listed = await tasks.findAll(fixture.householdId, fixture.userId) as typeof listed;
+      const next = listed.find((row) => row.id !== fixture.taskId && row.checklistItems.length > 0);
+      expect(next?.checklistItems.map((item) => [item.content, item.completed])).toEqual([['Pack', false], ['Check', false]]);
+      expect(next?.checklistItems.every((item) => !templateItems.some((old) => old.id === item.id))).toBe(true);
+      const nextId = next!.id;
+      await tasks.skip(nextId, fixture.userId);
+      await tasks.restoreSkipped(nextId, fixture.userId);
+      await tasks.update(nextId, { title: 'Edited restored occurrence' }, fixture.userId);
+      const afterRestore = await tasks.findAll(fixture.householdId, fixture.userId) as typeof listed;
+      expect(afterRestore.find((row) => row.id === nextId)?.checklistItems.map((item) => [item.content, item.completed])).toEqual([['Pack', false], ['Check', false]]);
+      expect(await balance(fixture)).toBe(7);
+      const ledger = await client.query('SELECT count(*)::int AS count FROM "PointsTransaction" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(ledger.rows[0].count).toBe(1);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('copies the current template checklist to each newly generated fixed-schedule occurrence', async () => {
+    const fixture = await createFixture(0, 0);
+    try {
+      await tasks.update(fixture.taskId, { checklistItems: ['Vacuum', 'Mop'], repetition: 'DAILY', recurrenceInterval: 1, recurrenceMode: 'FIXED_SCHEDULE', dueDate: localDateAt(new Date(Date.now() - 86_400_000), DEFAULT_HOUSEHOLD_TIME_ZONE) }, fixture.userId);
+      const list = await tasks.findAll(fixture.householdId, fixture.userId) as Array<{ id: string; checklistItems: Array<{ id: string; content: string; completed: boolean }> }>;
+      const next = list.find((row) => row.id !== fixture.taskId);
+      expect(next?.checklistItems.map((item) => [item.content, item.completed])).toEqual([['Vacuum', false], ['Mop', false]]);
+      expect(next?.checklistItems.every((item) => !list.find((row) => row.id === fixture.taskId)?.checklistItems.some((old) => old.id === item.id))).toBe(true);
+    } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('applies note and checklist edits only to the selected occurrence or to future occurrences by scope', async () => {
+    const fixture = await createFixture(0, 0);
+    try {
+      await tasks.update(fixture.taskId, { checklistItems: ['Before'], repetition: 'DAILY', recurrenceInterval: 2, recurrenceMode: 'AFTER_COMPLETION' }, fixture.userId);
+      await tasks.update(fixture.taskId, { description: 'This occurrence only', checklistItems: ['This only'], recurrenceScope: 'THIS' }, fixture.userId);
+      await tasks.skip(fixture.taskId, fixture.userId);
+      let list = await tasks.findAll(fixture.householdId, fixture.userId) as Array<{ id: string; description: string | null; checklistItems: Array<{ content: string; completed: boolean }> }>;
+      const future = list.find((task) => task.id !== fixture.taskId)!;
+      list = await tasks.findAll(fixture.householdId, fixture.userId) as typeof list;
+      expect(list.find((task) => task.id === fixture.taskId)).toMatchObject({ description: 'This occurrence only', checklistItems: [{ content: 'This only', completed: false }] });
+      expect(list.find((task) => task.id === future.id)).toMatchObject({ description: null, checklistItems: [{ content: 'Before', completed: false }] });
+
+      await tasks.update(future.id, { description: 'For future', checklistItems: ['Future one', 'Future two'], recurrenceScope: 'THIS_AND_FUTURE' }, fixture.userId);
+      await tasks.skip(future.id, fixture.userId);
+      list = await tasks.findAll(fixture.householdId, fixture.userId) as typeof list;
+      expect(list.find((task) => task.id === fixture.taskId)).toMatchObject({ description: 'This occurrence only', checklistItems: [{ content: 'This only', completed: false }] });
+      expect(list.find((task) => task.id === future.id)).toMatchObject({ description: 'For future', checklistItems: [{ content: 'Future one', completed: false }, { content: 'Future two', completed: false }] });
+      const later = list.find((task) => task.id !== fixture.taskId && task.id !== future.id)!;
+      expect(later).toMatchObject({ description: 'For future', checklistItems: [{ content: 'Future one', completed: false }, { content: 'Future two', completed: false }] });
     } finally {
       await removeFixture(fixture);
     }
