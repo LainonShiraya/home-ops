@@ -6,11 +6,13 @@ import type {
   Task,
   TaskPriority,
   TaskRepetition,
+  TaskRecurrenceMode,
 } from "../../types/task";
 import { useHouseholds } from "../../context/HouseholdContext/useHouseholds";
 import { getApiErrorMessage } from "../../api/apiClient";
 import { getTaskPoints, splitTaskPoints } from "../../utils/taskUtils";
 import { DEFAULT_HOUSEHOLD_TIME_ZONE, localDateAt } from "../../utils/taskDeadline";
+import { formatRecurrencePreview, getNextTaskRecurrencePreview } from "../../utils/taskRecurrence";
 type TaskFormProps = {
   onSubmit: (input: TaskInput) => Promise<void>;
   onCancel: () => void;
@@ -64,6 +66,11 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
   const [selectedAssignees, setSelectedAssignees] = useState<string[]>(initialValues?.assigneeIds ?? (initialValues?.assigneeId ? [initialValues.assigneeId] : currentUserId ? [currentUserId] : []));
   const [selectedDate, setSelectedDate] = useState(initialValues?.dueDate ?? "");
   const [selectedTime, setSelectedTime] = useState(initialValues?.dueTime?.slice(0, 5) ?? "");
+  const [selectedRepetition, setSelectedRepetition] = useState<TaskRepetition>(initialValues?.repetition ?? "none");
+  const [recurrenceInterval, setRecurrenceInterval] = useState(initialValues?.recurrence?.interval ?? 1);
+  const [recurrenceMode, setRecurrenceMode] = useState<TaskRecurrenceMode>(initialValues?.recurrence?.mode ?? "FIXED_SCHEDULE");
+  const [recurrenceWeekdays, setRecurrenceWeekdays] = useState<number[]>(initialValues?.recurrence?.weekdays ?? []);
+  const [recurrenceScope, setRecurrenceScope] = useState<"THIS" | "THIS_AND_FUTURE">("THIS");
 
   const [formState, formAction] = useActionState(
     async (
@@ -87,12 +94,17 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
 
       const taskInput: TaskInput = {
         title,
+        description: String(formData.get("description") ?? "").trim() || null,
         category: String(formData.get("category") ?? "Dom"),
         priority,
         dueDate: selectedDate || null,
         dueTime: selectedDate && selectedTime ? selectedTime : null,
         assigneeIds: selectedAssignees,
-        repetition: formData.get("repetition") as TaskRepetition,
+        repetition: selectedRepetition,
+        recurrenceInterval,
+        recurrenceMode,
+        recurrenceWeekdays: selectedRepetition === "weekly" && recurrenceMode === "FIXED_SCHEDULE" ? recurrenceWeekdays : [],
+        recurrenceScope: initialValues?.recurrence ? recurrenceScope : undefined,
       };
 
       try {
@@ -143,6 +155,11 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
         {formState.errors.title && (
           <p className="mt-1 text-sm text-red-600">{formState.errors.title}</p>
         )}
+      </div>
+
+      <div>
+        <label htmlFor="description" className="mb-2 block text-sm font-medium text-slate-700">Opis (opcjonalnie)</label>
+        <textarea id="description" name="description" rows={2} defaultValue={initialValues?.description ?? ""} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
       </div>
 
       {/* Category */}
@@ -285,30 +302,50 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
       {/* Repetition */}
 
       <div>
-        <label
-          htmlFor="repetition"
-          className="mb-2 block text-sm font-medium text-slate-700"
-        >
-          Powtarzanie
-        </label>
-
-        <select
-          id="repetition"
-          name="repetition"
-          defaultValue={initialValues?.repetition ?? "none"}
-          className="
-            w-full rounded-xl border border-slate-200
-            bg-white px-4 py-3 text-sm
-            outline-none
-            focus:border-blue-500
-            focus:ring-2 focus:ring-blue-100
-          "
-        >
+        <label htmlFor="repetition" className="mb-2 block text-sm font-medium text-slate-700">Powtarzanie</label>
+        <select id="repetition" value={selectedRepetition} onChange={(event) => setSelectedRepetition(event.target.value as TaskRepetition)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
           <option value="none">Nie powtarza się</option>
-          <option value="daily">Codziennie</option>
-          <option value="weekly">Co tydzień</option>
-          <option value="monthly">Co miesiąc</option>
+          <option value="daily">Codziennie / co X dni</option>
+          <option value="weekly">Co tydzień / wybrane dni</option>
+          <option value="monthly">Co miesiąc / co X miesięcy</option>
         </select>
+        {selectedRepetition !== "none" && <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-xs font-medium text-slate-600">
+              {selectedRepetition === "daily" ? "Powtarzaj co (dni)" : selectedRepetition === "weekly" ? "Powtarzaj co (tygodnie)" : "Powtarzaj co (miesiące)"}
+              <input type="number" min={1} max={365} value={recurrenceInterval} onChange={(event) => setRecurrenceInterval(Math.max(1, Math.min(365, Number(event.target.value) || 1)))} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            </label>
+            <label className="block text-xs font-medium text-slate-600">
+              Następne wystąpienie
+              <select value={recurrenceMode} onChange={(event) => { const mode = event.target.value as TaskRecurrenceMode; setRecurrenceMode(mode); if (mode === "AFTER_COMPLETION") setRecurrenceWeekdays([]); }} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="FIXED_SCHEDULE">Według stałego harmonogramu</option>
+                <option value="AFTER_COMPLETION">Po ukończeniu</option>
+              </select>
+            </label>
+          </div>
+          {selectedRepetition === "weekly" && recurrenceMode === "FIXED_SCHEDULE" && <fieldset>
+            <legend className="mb-2 text-xs font-medium text-slate-600">Dni tygodnia (opcjonalnie)</legend>
+            <div className="flex flex-wrap gap-2">
+              {["Nd", "Pn", "Wt", "Śr", "Cz", "Pt", "Sb"].map((day, index) => <label key={day} className={`flex min-h-9 cursor-pointer items-center gap-1 rounded-full border px-3 text-xs ${recurrenceWeekdays.includes(index) ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600"}`}>
+                <input type="checkbox" checked={recurrenceWeekdays.includes(index)} onChange={() => setRecurrenceWeekdays((days) => days.includes(index) ? days.filter((value) => value !== index) : [...days, index].sort())} className="sr-only" />{day}
+              </label>)}
+            </div>
+          </fieldset>}
+          <p className="text-xs leading-5 text-slate-600">{recurrenceMode === "FIXED_SCHEDULE" ? "Stały harmonogram nie przesuwa się po wcześniejszym ani późniejszym ukończeniu. Pominięte zaległe wystąpienia nie są odtwarzane." : "Kolejne wystąpienie powstaje atomowo po ukończeniu tego zadania; godzina terminu pozostaje taka sama."}</p>
+          {recurrenceMode === "FIXED_SCHEDULE" && (() => {
+            const anchorDate = selectedDate || todayString;
+            const preview = getNextTaskRecurrencePreview({ anchorDate, frequency: selectedRepetition, interval: recurrenceInterval, mode: recurrenceMode, weekdays: recurrenceWeekdays, anchorDay: initialValues?.recurrence?.anchorDay });
+            return <p className="text-xs font-medium text-slate-700">Przewidywany następny termin: {formatRecurrencePreview(preview)}</p>;
+          })()}
+          {recurrenceMode === "AFTER_COMPLETION" && <p className="text-xs font-medium text-slate-700">Termin następnego wystąpienia zostanie ustalony po ukończeniu zadania.</p>}
+          {initialValues?.recurrence && <label className="block text-xs font-medium text-slate-600">
+            Zakres edycji cyklu
+            <select value={recurrenceScope} onChange={(event) => setRecurrenceScope(event.target.value as "THIS" | "THIS_AND_FUTURE")} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+              <option value="THIS">Tylko to wystąpienie</option>
+              <option value="THIS_AND_FUTURE">To i przyszłe wystąpienia</option>
+            </select>
+          </label>}
+        </div>}
       </div>
 
       {/* Actions */}

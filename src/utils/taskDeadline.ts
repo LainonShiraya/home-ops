@@ -48,15 +48,15 @@ export function localDateTimeToEpoch(dateText: string, timeText: string, timeZon
   return undefined;
 }
 
-export function isTaskOverdue(task: Pick<Task, 'dueDate' | 'dueTime' | 'status'>, now: Date, timeZone: string): boolean {
-  if (task.status === 'completed' || !task.dueDate) return false;
+export function isTaskOverdue(task: Pick<Task, 'dueDate' | 'dueTime' | 'status' | 'skippedAt'>, now: Date, timeZone: string): boolean {
+  if (task.status === 'completed' || task.skippedAt || !task.dueDate) return false;
   const today = localDateAt(now, timeZone);
   if (!task.dueTime) return task.dueDate < today;
   const deadline = localDateTimeToEpoch(task.dueDate, task.dueTime, timeZone);
   return deadline !== undefined && now.getTime() >= deadline;
 }
 
-export function formatTaskDeadline(task: Pick<Task, 'dueDate' | 'dueTime' | 'status'>, now: Date, timeZone: string): string {
+export function formatTaskDeadline(task: Pick<Task, 'dueDate' | 'dueTime' | 'status' | 'skippedAt'>, now: Date, timeZone: string): string {
   if (!task.dueDate) return 'Bez terminu';
   if (isTaskOverdue(task, now, timeZone)) return 'Po terminie';
   const today = localDateAt(now, timeZone);
@@ -98,6 +98,7 @@ function compareDueDate(left: Task, right: Task, timeZone: string, now: Date) {
 }
 
 export function getTaskGroup(task: Task, now: Date, timeZone: string): string {
+  if (task.skippedAt) return 'Pominięte';
   if (task.status === 'completed') return 'Ukończone';
   if (!task.dueDate) return 'Bez terminu';
   if (isTaskOverdue(task, now, timeZone)) return 'Po terminie';
@@ -114,6 +115,8 @@ export function sortTasks(tasks: readonly Task[], sort: TaskSort, now: Date, tim
     const a = left.task, b = right.task;
     const aCompleted = a.status === 'completed', bCompleted = b.status === 'completed';
     if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
+    const aSkipped = Boolean(a.skippedAt), bSkipped = Boolean(b.skippedAt);
+    if (aSkipped !== bSkipped) return aSkipped ? 1 : -1;
     let order = 0;
     switch (sort) {
       case 'due-nearest': order = compareDueDate(a, b, timeZone, now); break;

@@ -58,6 +58,11 @@ enum TaskRepetition {
   MONTHLY
 }
 
+enum TaskRecurrenceMode {
+  FIXED_SCHEDULE
+  AFTER_COMPLETION
+}
+
 model User {
   id        String   @id
   clerkId   String?  @unique
@@ -92,6 +97,7 @@ model Household {
 
   members HouseholdMember[]
   tasks   Task[]
+  taskSeries TaskSeries[]
   rewards Reward[]
   points  HouseholdPoints[]
   transactions PointsTransaction[]
@@ -118,6 +124,7 @@ model HouseholdMember {
   createdRewards Reward[] @relation("RewardCreatorMembership")
   points         HouseholdPoints[]
   awardedTasks   Task[] @relation("TaskPointsRecipient")
+  createdTaskSeries TaskSeries[] @relation("TaskSeriesCreatorMembership")
   completionsBy  TaskCompletion[] @relation("TaskCompletionActorMembership")
   completionsFor TaskCompletion[] @relation("TaskCompletionRecipientMembership")
   taskCompletionAwards TaskCompletionAward[]
@@ -138,6 +145,7 @@ model Task {
   id              String         @id
   householdId     String
   title           String
+  description     String?
   category        String
   status          TaskStatus     @default(TODO)
   priority        TaskPriority   @default(MEDIUM)
@@ -145,6 +153,9 @@ model Task {
   createdAt       TimestamptzString?
   dueDate         Date(as: string)?
   dueTime         Time(as: string)?
+  seriesId        String?
+  occurrenceDate  Date(as: string)?
+  skippedAt       TimestamptzString?
 
   pointsAwarded   Int            @default(0)
   pointsAwardedTo String?
@@ -171,9 +182,43 @@ model Task {
 
   completions TaskCompletion[]
   assignments TaskAssignment[]
+  series TaskSeries? @relation(fields: [householdId, seriesId], references: [householdId, id], onDelete: Restrict)
+  templateForSeries TaskSeries[] @relation("TaskSeriesTemplate")
 
   @@unique([householdId, id])
+  @@unique([seriesId, occurrenceDate])
   @@check(expression: sql`"pointsAwarded" >= 0`, name: "Task_pointsAwarded_nonnegative")
+}
+
+model TaskSeries {
+  id                 String @id
+  householdId        String
+  templateTaskId     String
+  mode               TaskRecurrenceMode @default(FIXED_SCHEDULE)
+  frequency          TaskRepetition
+  interval           Int @default(1)
+  weekdays           Int[] @default([])
+  anchorDate         Date(as: string)?
+  anchorDay          Int?
+  active             Boolean @default(true)
+  nextOccurrenceDate Date(as: string)?
+  createdBy          String
+  createdAt          TimestamptzString @default(now())
+  updatedAt          DateTime(as: string) @onCreate(now()) @onUpdate(now())
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  templateTask Task @relation("TaskSeriesTemplate", fields: [householdId, templateTaskId], references: [householdId, id], onDelete: Restrict)
+  creatorMembership HouseholdMember @relation("TaskSeriesCreatorMembership", fields: [householdId, createdBy], references: [householdId, userId], onDelete: Restrict)
+  tasks Task[]
+
+  @@unique([householdId, id])
+  @@index([householdId, active, nextOccurrenceDate])
+  @@check(expression: sql`"interval" >= 1 AND "interval" <= 365`, name: "TaskSeries_interval_valid")
+  @@check(expression: sql`"frequency" <> 'NONE'`, name: "TaskSeries_frequency_non_none")
+  @@check(expression: sql`cardinality("weekdays") <= 7`, name: "TaskSeries_weekdays_max")
+  @@check(expression: sql`0 <= ALL("weekdays") AND 6 >= ALL("weekdays")`, name: "TaskSeries_weekdays_range")
+  @@check(expression: sql`cardinality("weekdays") = 0 OR ("frequency" = 'WEEKLY' AND "mode" = 'FIXED_SCHEDULE')`, name: "TaskSeries_weekdays_mode")
+  @@check(expression: sql`"anchorDay" IS NULL OR ("anchorDay" >= 1 AND "anchorDay" <= 31)`, name: "TaskSeries_anchorDay_valid")
 }
 
 model TaskAssignment {

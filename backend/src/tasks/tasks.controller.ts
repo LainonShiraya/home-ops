@@ -62,4 +62,19 @@ export class TasksController {
   ) {
     return this.tasksService.reopen(id, actorId, idempotencyKey);
   }
+
+  @Post(':id/skip')
+  skip(@Param('id') id: string, @CurrentActor() actorId: string) {
+    return this.tasksService.skip(id, actorId);
+  }
+
+  @Post(':id/restore-skip')
+  restoreSkipped(@Param('id') id: string, @CurrentActor() actorId: string) {
+    return this.tasksService.restoreSkipped(id, actorId);
+  }
+
+  @Post(':id/stop-recurrence')
+  stopRecurrence(@Param('id') id: string, @CurrentActor() actorId: string) {
+    return this.tasksService.stopRecurrence(id, actorId);
+  }
 }

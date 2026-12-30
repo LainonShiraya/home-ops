@@ -10,6 +10,7 @@ import {
   ArrayUnique,
   IsUUID,
   Min,
+  Max,
 } from 'class-validator';
 
 export class UpdateTaskDto {
@@ -22,12 +23,38 @@ export class UpdateTaskDto {
   category?: string;
 
   @IsOptional()
+  @IsString()
+  description?: string | null;
+
+  @IsOptional()
   @IsIn(['LOW', 'MEDIUM', 'HIGH'])
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
 
   @IsOptional()
   @IsIn(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'])
   repetition?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  recurrenceInterval?: number;
+
+  @IsOptional()
+  @IsIn(['FIXED_SCHEDULE', 'AFTER_COMPLETION'])
+  recurrenceMode?: 'FIXED_SCHEDULE' | 'AFTER_COMPLETION';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  recurrenceWeekdays?: number[];
+
+  @IsOptional()
+  @IsIn(['THIS', 'THIS_AND_FUTURE'])
+  recurrenceScope?: 'THIS' | 'THIS_AND_FUTURE';
 
   @IsOptional()
   @IsOptional()

@@ -21,7 +21,7 @@ function DashboardPage() {
   const { isTaskModalOpen, openTaskModal, closeTaskModal } = useTaskUI();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
-  const { tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus } =
+  const { tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus, skipTask, restoreSkippedTask, stopRecurrence } =
     useTasks();
   const [actionError, setActionError] = useState("");
   const [isDeletingTask, setIsDeletingTask] = useState(false);
@@ -111,6 +111,22 @@ function DashboardPage() {
     try { await toggleTaskStatus(taskId); }
     catch (error) { setActionError(getApiErrorMessage(error)); }
   };
+  const handleSkipTask = async (taskId: string) => {
+    if (!window.confirm("Pominąć tylko to wystąpienie? Pozostałe zadania z serii pozostaną bez zmian.")) return;
+    setActionError("");
+    try { await skipTask(taskId); }
+    catch (error) { setActionError(getApiErrorMessage(error)); }
+  };
+  const handleRestoreSkippedTask = async (taskId: string) => {
+    setActionError("");
+    try { await restoreSkippedTask(taskId); }
+    catch (error) { setActionError(getApiErrorMessage(error)); }
+  };
+  const handleStopRecurrence = async (taskId: string) => {
+    setActionError("");
+    try { await stopRecurrence(taskId); }
+    catch (error) { setActionError(getApiErrorMessage(error)); }
+  };
   if (!activeHousehold) {
     return <HouseholdEmptyState />;
   }
@@ -157,6 +173,9 @@ function DashboardPage() {
               isPending={pendingTaskIds.includes(task.id)}
               onEdit={handleEditTask}
               onDelete={setTaskToDelete}
+              onSkip={(taskId) => { void handleSkipTask(taskId); }}
+              onRestoreSkipped={(taskId) => { void handleRestoreSkippedTask(taskId); }}
+              onStopRecurrence={(taskId) => { void handleStopRecurrence(taskId); }}
             />
           ))}
         </div>)}

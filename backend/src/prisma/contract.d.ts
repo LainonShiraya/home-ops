@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8ffdbc4e732970ca0948dd368bda5a0df281661e1e78f005fd406f749292568b'>;
+  StorageHashBase<'964498e6f7ebb2a44c936a2093d574ca523e92b9d0adca9a654eea70e02ea1aa'>;
 export type ExecutionHash =
-  ExecutionHashBase<'c15e5492d7f3bb61d9773d3e17d8aa98e1ffb8e391a49a2e7bdc8bc44d5c9884'>;
+  ExecutionHashBase<'1d4632670cf87755cbb25db510d7cdbe68794e605ad863bc59cac3269ce91cd9'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -337,6 +337,16 @@ type FieldTypeOverrides = {
           readonly input: 'TODO' | 'IN_PROGRESS' | 'COMPLETED';
         };
       };
+      readonly TaskSeries: {
+        readonly frequency: {
+          readonly output: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+          readonly input: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+        };
+        readonly mode: {
+          readonly output: 'FIXED_SCHEDULE' | 'AFTER_COMPLETION';
+          readonly input: 'FIXED_SCHEDULE' | 'AFTER_COMPLETION';
+        };
+      };
     };
   };
 };
@@ -401,6 +411,16 @@ type ColumnTypeOverrides = {
         readonly input: 'TODO' | 'IN_PROGRESS' | 'COMPLETED';
       };
     };
+    readonly TaskSeries: {
+      readonly frequency: {
+        readonly output: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+        readonly input: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+      };
+      readonly mode: {
+        readonly output: 'FIXED_SCHEDULE' | 'AFTER_COMPLETION';
+        readonly input: 'FIXED_SCHEDULE' | 'AFTER_COMPLETION';
+      };
+    };
   };
 };
 export type StorageColumnTypes = ColumnTypesFromStorage<
@@ -430,6 +450,7 @@ export namespace Models {
     points: public_HouseholdPoints[];
     rewardRedemptions: public_RewardRedemption[];
     rewards: public_Reward[];
+    taskSeries: public_TaskSeries[];
     tasks: public_Task[];
     transactions: public_PointsTransaction[];
     readonly [RelationKeys]?:
@@ -438,6 +459,7 @@ export namespace Models {
       | 'points'
       | 'rewardRedemptions'
       | 'rewards'
+      | 'taskSeries'
       | 'tasks'
       | 'transactions';
   };
@@ -472,6 +494,7 @@ export namespace Models {
     completionsBy: public_TaskCompletion[];
     completionsFor: public_TaskCompletion[];
     createdRewards: public_Reward[];
+    createdTaskSeries: public_TaskSeries[];
     createdTasks: public_Task[];
     household: public_Household;
     points: public_HouseholdPoints[];
@@ -488,6 +511,7 @@ export namespace Models {
       | 'completionsBy'
       | 'completionsFor'
       | 'createdRewards'
+      | 'createdTaskSeries'
       | 'createdTasks'
       | 'household'
       | 'points'
@@ -576,14 +600,18 @@ export namespace Models {
     category: FieldOutputTypes['public']['Task']['category'];
     createdAt: FieldOutputTypes['public']['Task']['createdAt'];
     createdBy: FieldOutputTypes['public']['Task']['createdBy'];
+    description: FieldOutputTypes['public']['Task']['description'];
     dueDate: FieldOutputTypes['public']['Task']['dueDate'];
     dueTime: FieldOutputTypes['public']['Task']['dueTime'];
     householdId: FieldOutputTypes['public']['Task']['householdId'];
     id: FieldOutputTypes['public']['Task']['id'];
+    occurrenceDate: FieldOutputTypes['public']['Task']['occurrenceDate'];
     pointsAwarded: FieldOutputTypes['public']['Task']['pointsAwarded'];
     pointsAwardedTo: FieldOutputTypes['public']['Task']['pointsAwardedTo'];
     priority: FieldOutputTypes['public']['Task']['priority'];
     repetition: FieldOutputTypes['public']['Task']['repetition'];
+    seriesId: FieldOutputTypes['public']['Task']['seriesId'];
+    skippedAt: FieldOutputTypes['public']['Task']['skippedAt'];
     status: FieldOutputTypes['public']['Task']['status'];
     title: FieldOutputTypes['public']['Task']['title'];
     assignee: public_User;
@@ -594,6 +622,8 @@ export namespace Models {
     creatorMembership: public_HouseholdMember;
     household: public_Household;
     pointsRecipientMembership: public_HouseholdMember | null;
+    series: public_TaskSeries | null;
+    templateForSeries: public_TaskSeries[];
     readonly [RelationKeys]?:
       | 'assignee'
       | 'assigneeMembership'
@@ -602,7 +632,9 @@ export namespace Models {
       | 'creator'
       | 'creatorMembership'
       | 'household'
-      | 'pointsRecipientMembership';
+      | 'pointsRecipientMembership'
+      | 'series'
+      | 'templateForSeries';
   };
   export type public_TaskAssignment = {
     assignedAt: FieldOutputTypes['public']['TaskAssignment']['assignedAt'];
@@ -657,6 +689,27 @@ export namespace Models {
     completion: public_TaskCompletion;
     recipient: public_HouseholdMember;
     readonly [RelationKeys]?: 'completion' | 'recipient';
+  };
+  export type public_TaskSeries = {
+    active: FieldOutputTypes['public']['TaskSeries']['active'];
+    anchorDate: FieldOutputTypes['public']['TaskSeries']['anchorDate'];
+    anchorDay: FieldOutputTypes['public']['TaskSeries']['anchorDay'];
+    createdAt: FieldOutputTypes['public']['TaskSeries']['createdAt'];
+    createdBy: FieldOutputTypes['public']['TaskSeries']['createdBy'];
+    frequency: FieldOutputTypes['public']['TaskSeries']['frequency'];
+    householdId: FieldOutputTypes['public']['TaskSeries']['householdId'];
+    id: FieldOutputTypes['public']['TaskSeries']['id'];
+    interval: FieldOutputTypes['public']['TaskSeries']['interval'];
+    mode: FieldOutputTypes['public']['TaskSeries']['mode'];
+    nextOccurrenceDate: FieldOutputTypes['public']['TaskSeries']['nextOccurrenceDate'];
+    templateTaskId: FieldOutputTypes['public']['TaskSeries']['templateTaskId'];
+    updatedAt: FieldOutputTypes['public']['TaskSeries']['updatedAt'];
+    weekdays: FieldOutputTypes['public']['TaskSeries']['weekdays'];
+    creatorMembership: public_HouseholdMember;
+    household: public_Household;
+    tasks: public_Task[];
+    templateTask: public_Task;
+    readonly [RelationKeys]?: 'creatorMembership' | 'household' | 'tasks' | 'templateTask';
   };
   export type public_User = {
     clerkId: FieldOutputTypes['public']['User']['clerkId'];
@@ -720,6 +773,7 @@ export declare const models: {
     TaskAssignment: Models.public_TaskAssignment;
     TaskCompletion: Models.public_TaskCompletion;
     TaskCompletionAward: Models.public_TaskCompletionAward;
+    TaskSeries: Models.public_TaskSeries;
     User: Models.public_User;
     UserSettings: Models.public_UserSettings;
   };
@@ -1657,6 +1711,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly dueDate: {
                   readonly dataType: 'pg/date';
                   readonly codecId: 'pg/date-string@1';
@@ -1679,6 +1739,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly occurrenceDate: {
+                  readonly dataType: 'pg/date';
+                  readonly codecId: 'pg/date-string@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly pointsAwarded: {
@@ -1717,6 +1783,18 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly seriesId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly skippedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly status: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1735,7 +1813,10 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['householdId', 'id'] }];
+              uniques: readonly [
+                { readonly columns: readonly ['householdId', 'id'] },
+                { readonly columns: readonly ['seriesId', 'occurrenceDate'] },
+              ];
               indexes: readonly [
                 {
                   readonly name: 'Task_assigneeId_idx_fd12ae38';
@@ -1771,6 +1852,12 @@ type ContractBase = Omit<
                   readonly name: 'Task_householdId_pointsAwardedTo_idx_ceab2bae';
                   readonly prefix: 'Task_householdId_pointsAwardedTo_idx';
                   readonly columns: readonly ['householdId', 'pointsAwardedTo'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Task_householdId_seriesId_idx_15ca1608';
+                  readonly prefix: 'Task_householdId_seriesId_idx';
+                  readonly columns: readonly ['householdId', 'seriesId'];
                   readonly unique: false;
                 },
               ];
@@ -1845,6 +1932,18 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'HouseholdMember';
                     readonly columns: readonly ['householdId', 'userId'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Task';
+                    readonly columns: readonly ['householdId', 'seriesId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'TaskSeries';
+                    readonly columns: readonly ['householdId', 'id'];
                   };
                 },
               ];
@@ -2240,6 +2339,177 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly TaskSeries: {
+              columns: {
+                readonly active: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly anchorDate: {
+                  readonly dataType: 'pg/date';
+                  readonly codecId: 'pg/date-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly anchorDay: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly createdBy: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly frequency: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly householdId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly interval: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly mode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'FIXED_SCHEDULE'>;
+                  };
+                  readonly many: false;
+                };
+                readonly nextOccurrenceDate: {
+                  readonly dataType: 'pg/date';
+                  readonly codecId: 'pg/date-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly templateTaskId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly weekdays: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', readonly []>;
+                  };
+                  readonly many: { readonly elementNullable: false };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['householdId', 'id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'TaskSeries_householdId_active_nextOccurrenceDate_idx_d64b75cf';
+                  readonly prefix: 'TaskSeries_householdId_active_nextOccurrenceDate_idx';
+                  readonly columns: readonly ['householdId', 'active', 'nextOccurrenceDate'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'TaskSeries_householdId_createdBy_idx_e5d49d58';
+                  readonly prefix: 'TaskSeries_householdId_createdBy_idx';
+                  readonly columns: readonly ['householdId', 'createdBy'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'TaskSeries_householdId_idx_fb33d798';
+                  readonly prefix: 'TaskSeries_householdId_idx';
+                  readonly columns: readonly ['householdId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'TaskSeries_householdId_templateTaskId_idx_9f481e60';
+                  readonly prefix: 'TaskSeries_householdId_templateTaskId_idx';
+                  readonly columns: readonly ['householdId', 'templateTaskId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'TaskSeries';
+                    readonly columns: readonly ['householdId', 'createdBy'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'HouseholdMember';
+                    readonly columns: readonly ['householdId', 'userId'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'TaskSeries';
+                    readonly columns: readonly ['householdId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Household';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'TaskSeries';
+                    readonly columns: readonly ['householdId', 'templateTaskId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Task';
+                    readonly columns: readonly ['householdId', 'id'];
+                  };
+                },
+              ];
+            };
             readonly User: {
               columns: {
                 readonly clerkId: {
@@ -2382,6 +2652,10 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['LOW', 'MEDIUM', 'HIGH'];
             };
+            readonly TaskRecurrenceMode: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['FIXED_SCHEDULE', 'AFTER_COMPLETION'];
+            };
             readonly TaskRepetition: {
               readonly kind: 'valueSet';
               readonly values: readonly ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'];
@@ -2435,6 +2709,10 @@ type ContractBase = Omit<
     readonly TaskCompletionAward: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'TaskCompletionAward';
+    };
+    readonly TaskSeries: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'TaskSeries';
     };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
     readonly UserSettings: {
@@ -2524,6 +2802,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'Reward';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['householdId'];
+                };
+              };
+              readonly taskSeries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TaskSeries';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -2759,6 +3048,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'Reward';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'userId'];
+                  readonly targetFields: readonly ['householdId', 'createdBy'];
+                };
+              };
+              readonly createdTaskSeries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TaskSeries';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -3359,6 +3659,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly description: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly dueDate: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
@@ -3375,6 +3679,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly occurrenceDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
+              };
               readonly pointsAwarded: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -3390,6 +3698,17 @@ type ContractBase = Omit<
               readonly repetition: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly seriesId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly skippedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
               };
               readonly status: {
                 readonly nullable: false;
@@ -3489,6 +3808,29 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['householdId', 'userId'];
                 };
               };
+              readonly series: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TaskSeries';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'seriesId'];
+                  readonly targetFields: readonly ['householdId', 'id'];
+                };
+              };
+              readonly templateForSeries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'TaskSeries';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'id'];
+                  readonly targetFields: readonly ['householdId', 'templateTaskId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'Task';
@@ -3498,14 +3840,18 @@ type ContractBase = Omit<
                 readonly category: { readonly column: 'category' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdBy: { readonly column: 'createdBy' };
+                readonly description: { readonly column: 'description' };
                 readonly dueDate: { readonly column: 'dueDate' };
                 readonly dueTime: { readonly column: 'dueTime' };
                 readonly householdId: { readonly column: 'householdId' };
                 readonly id: { readonly column: 'id' };
+                readonly occurrenceDate: { readonly column: 'occurrenceDate' };
                 readonly pointsAwarded: { readonly column: 'pointsAwarded' };
                 readonly pointsAwardedTo: { readonly column: 'pointsAwardedTo' };
                 readonly priority: { readonly column: 'priority' };
                 readonly repetition: { readonly column: 'repetition' };
+                readonly seriesId: { readonly column: 'seriesId' };
+                readonly skippedAt: { readonly column: 'skippedAt' };
                 readonly status: { readonly column: 'status' };
                 readonly title: { readonly column: 'title' };
               };
@@ -3807,6 +4153,136 @@ type ContractBase = Omit<
                 readonly position: { readonly column: 'position' };
                 readonly taskCompletionId: { readonly column: 'taskCompletionId' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly TaskSeries: {
+            readonly fields: {
+              readonly active: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly anchorDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
+              };
+              readonly anchorDay: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly createdBy: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly frequency: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly householdId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly interval: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly mode: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly nextOccurrenceDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
+              };
+              readonly templateTaskId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly weekdays: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+                readonly many: { readonly elementNullable: false };
+              };
+            };
+            readonly relations: {
+              readonly creatorMembership: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'HouseholdMember';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'createdBy'];
+                  readonly targetFields: readonly ['householdId', 'userId'];
+                };
+              };
+              readonly household: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Household';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly tasks: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'id'];
+                  readonly targetFields: readonly ['householdId', 'seriesId'];
+                };
+              };
+              readonly templateTask: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Task' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId', 'templateTaskId'];
+                  readonly targetFields: readonly ['householdId', 'id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'TaskSeries';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly active: { readonly column: 'active' };
+                readonly anchorDate: { readonly column: 'anchorDate' };
+                readonly anchorDay: { readonly column: 'anchorDay' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly createdBy: { readonly column: 'createdBy' };
+                readonly frequency: { readonly column: 'frequency' };
+                readonly householdId: { readonly column: 'householdId' };
+                readonly id: { readonly column: 'id' };
+                readonly interval: { readonly column: 'interval' };
+                readonly mode: { readonly column: 'mode' };
+                readonly nextOccurrenceDate: { readonly column: 'nextOccurrenceDate' };
+                readonly templateTaskId: { readonly column: 'templateTaskId' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly weekdays: { readonly column: 'weekdays' };
               };
             };
           };
@@ -4118,6 +4594,13 @@ type ContractBase = Omit<
               { readonly name: 'HIGH'; readonly value: 'HIGH' },
             ];
           };
+          readonly TaskRecurrenceMode: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'FIXED_SCHEDULE'; readonly value: 'FIXED_SCHEDULE' },
+              { readonly name: 'AFTER_COMPLETION'; readonly value: 'AFTER_COMPLETION' },
+            ];
+          };
           readonly TaskRepetition: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -4170,6 +4653,10 @@ type ContractBase = Omit<
             { readonly name: 'LOW'; readonly value: 'LOW' },
             { readonly name: 'MEDIUM'; readonly value: 'MEDIUM' },
             { readonly name: 'HIGH'; readonly value: 'HIGH' },
+          ];
+          readonly TaskRecurrenceMode: readonly [
+            { readonly name: 'FIXED_SCHEDULE'; readonly value: 'FIXED_SCHEDULE' },
+            { readonly name: 'AFTER_COMPLETION'; readonly value: 'AFTER_COMPLETION' },
           ];
           readonly TaskRepetition: readonly [
             { readonly name: 'NONE'; readonly value: 'NONE' },
@@ -4229,6 +4716,15 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'HouseholdMember';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'TaskSeries';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

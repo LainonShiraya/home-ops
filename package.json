@@ -11,6 +11,7 @@
     "test:lan": "node --test scripts/lan-config.test.mjs",
     "test:uuid": "node --experimental-strip-types --test scripts/secure-uuid.test.mjs",
     "test:deadlines": "node --experimental-strip-types --test scripts/task-deadlines.test.mjs",
+    "test:recurrence": "node --experimental-strip-types --test scripts/task-recurrence.test.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint src vite.config.ts",
     "preview": "vite preview"

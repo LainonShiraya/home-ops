@@ -44,6 +44,18 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' });
     setReload((value) => value + 1);
   }, [getToken]);
+  const skipTask = useCallback(async (taskId: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/skip`, { method: 'POST' });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  const restoreSkippedTask = useCallback(async (taskId: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/restore-skip`, { method: 'POST' });
+    setReload((value) => value + 1);
+  }, [getToken]);
+  const stopRecurrence = useCallback(async (taskId: string) => {
+    await apiRequest(getToken, `/tasks/${encodeURIComponent(taskId)}/stop-recurrence`, { method: 'POST' });
+    setReload((value) => value + 1);
+  }, [getToken]);
   const toggleTaskStatus = useCallback(async (taskId: string) => {
     const task = tasks.find((item) => item.id === taskId);
     if (!task || pendingRef.current.has(taskId)) return;
@@ -66,5 +78,5 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       setPendingTaskIds((ids) => ids.filter((id) => id !== taskId));
     }
   }, [addNotification, currentUserId, getToken, refreshPoints, tasks]);
-  return <TaskContext.Provider value={{ tasks, pendingTaskIds, createTask, updateTask, deleteTask, toggleTaskStatus }}>{children}</TaskContext.Provider>;
+  return <TaskContext.Provider value={{ tasks, pendingTaskIds, createTask, updateTask, deleteTask, skipTask, restoreSkippedTask, stopRecurrence, toggleTaskStatus }}>{children}</TaskContext.Provider>;
 }

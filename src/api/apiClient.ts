@@ -19,8 +19,11 @@ export function getApiErrorMessage(error: unknown, fallback = 'Nie udało się w
     if (error.status === 409 && /completed task cannot be edited|completed task cannot be deleted/i.test(error.message)) {
       return 'Ukończonego zadania nie można edytować ani usunąć. Otwórz je ponownie i spróbuj jeszcze raz.';
     }
-    if (error.status === 409) return 'Stan zadania zmienił się. Odśwież listę i spróbuj ponownie.';
     if (error.status === 409 && /recipients no longer have enough points/i.test(error.message)) return 'Nie można ponownie otworzyć zadania: co najmniej jedna osoba wydała już przyznane punkty. Salda nie zmieniono.';
+    if (error.status === 409 && /kolejne zadanie/i.test(error.message)) return 'Nie można ponownie otworzyć tego wystąpienia, ponieważ seria ma już kolejne zadanie.';
+    if (error.status === 409 && /nie jest pominięte/i.test(error.message)) return 'To wystąpienie nie jest już pominięte. Odśwież listę zadań.';
+    if (error.status === 409 && /seria już nie istnieje/i.test(error.message)) return 'Nie można przywrócić tego wystąpienia, ponieważ jego seria już nie istnieje.';
+    if (error.status === 409) return 'Stan zadania zmienił się. Odśwież listę i spróbuj ponownie.';
     if (error.status === 401) return 'Sesja wygasła. Zaloguj się ponownie.';
     if (error.status === 403) return 'Nie masz uprawnień do wykonania tej operacji.';
     if (error.status === 404) return 'Nie znaleziono tego elementu. Odśwież widok i spróbuj ponownie.';

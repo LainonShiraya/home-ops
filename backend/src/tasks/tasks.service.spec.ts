@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PointsLedgerService } from '../points/points-ledger.service.js';
 import { TasksService } from './tasks.service.js';
+import { TaskRecurrenceService } from './task-recurrence.service.js';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -24,7 +25,7 @@ describe('TasksService', () => {
     };
     const prismaService = {
       db: {
-        orm: { public: { Task: taskCollection, TaskAssignment: emptyCollection, TaskCompletion: emptyCollection, TaskCompletionAward: emptyCollection, HouseholdMember: memberList } },
+        orm: { public: { Task: taskCollection, TaskAssignment: emptyCollection, TaskCompletion: emptyCollection, TaskCompletionAward: emptyCollection, HouseholdMember: memberList, TaskSeries: emptyCollection } },
       },
     } as unknown as PrismaService;
     const pointsLedger = {
@@ -37,6 +38,7 @@ describe('TasksService', () => {
         TasksService,
         { provide: PrismaService, useValue: prismaService },
         { provide: PointsLedgerService, useValue: pointsLedger },
+        { provide: TaskRecurrenceService, useValue: { syncHousehold: vi.fn() } },
       ],
     }).compile();
     service = module.get(TasksService);
@@ -44,7 +46,7 @@ describe('TasksService', () => {
 
   it('scopes task listing to the requested household after checking membership', async () => {
     await expect(service.findAll('home-1', 'user-1')).resolves.toEqual([
-      { id: 'task-1', householdId: 'home-1', assigneeIds: [], assignees: [], completion: null },
+      { id: 'task-1', householdId: 'home-1', recurrence: null, assigneeIds: [], assignees: [], completion: null },
     ]);
   });
 
@@ -58,7 +60,7 @@ describe('TasksService', () => {
         },
       },
     } as unknown as PrismaService;
-    const isolated = new TasksService(prismaService, { } as PointsLedgerService);
+    const isolated = new TasksService(prismaService, { } as PointsLedgerService, { syncHousehold: vi.fn() } as unknown as TaskRecurrenceService);
 
     await expect(isolated.findAll('home-1', 'outsider')).rejects.toBeInstanceOf(ForbiddenException);
   });

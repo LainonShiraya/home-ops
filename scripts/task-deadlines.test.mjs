@@ -47,6 +47,15 @@ test('marks timed and all-day deadlines overdue at their correct local boundarie
   assert.equal(isTaskOverdue({ ...allDay, status: 'completed' }, new Date('2030-01-01T00:00:00Z'), zone), false);
 });
 
+test('does not mark skipped tasks overdue and groups them separately from completed tasks', () => {
+  const now = new Date('2027-01-15T13:00:00Z');
+  const skipped = task('skipped', { dueDate: '2027-01-01', skippedAt: '2027-01-15T12:00:00Z' });
+  assert.equal(isTaskOverdue(skipped, now, zone), false);
+  assert.notEqual(formatTaskDeadline(skipped, now, zone), 'Po terminie');
+  assert.equal(getTaskGroup(skipped, now, zone), 'Pominięte');
+  assert.equal(getTaskGroup({ ...skipped, skippedAt: null, status: 'completed' }, now, zone), 'Ukończone');
+});
+
 test('resolves Europe/Warsaw DST dates, rejects the spring gap, and handles fall-back overlap', () => {
   assert.equal(localDateTimeToEpoch('2026-03-29', '02:30', zone), undefined);
   const fallBack = localDateTimeToEpoch('2026-10-25', '02:30', zone);
