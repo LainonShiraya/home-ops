@@ -7,7 +7,8 @@ import { plPL } from '@clerk/localizations/pl-PL'
 import FullPageLoader from './components/layout/FullPageLoader'
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined
-const allowedRedirectOrigins = (import.meta.env.VITE_ALLOWED_REDIRECT_ORIGINS || 'http://localhost:5173')
+const allowedRedirectOrigins = (import.meta.env.VITE_ALLOWED_REDIRECT_ORIGINS
+  || (import.meta.env.DEV ? 'http://localhost:5173' : window.location.origin))
   .split(',')
   .map((origin: string) => origin.trim())
   .filter(Boolean)
