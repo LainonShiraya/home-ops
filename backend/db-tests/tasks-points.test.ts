@@ -7,11 +7,14 @@ import { TasksService } from '../src/tasks/tasks.service.js';
 import { TaskRecurrenceService } from '../src/tasks/task-recurrence.service.js';
 import { DEFAULT_HOUSEHOLD_TIME_ZONE, localDateAt } from '../src/tasks/task-deadline.js';
 import { nextRecurrenceDate } from '../src/tasks/task-recurrence.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 
 const databaseUrl = process.env.PHASE1B1_TEST_DATABASE_URL!;
 const client = new Client({ connectionString: databaseUrl });
 const prisma = new PrismaService();
-const tasks = new TasksService(prisma, new PointsLedgerService(), new TaskRecurrenceService(prisma));
+const notifications = new NotificationsService(prisma);
+(notifications as unknown as { configured: boolean }).configured = true;
+const tasks = new TasksService(prisma, new PointsLedgerService(), new TaskRecurrenceService(prisma), notifications);
 
 type Fixture = {
   householdId: string;
@@ -118,6 +121,76 @@ describe('task completion and points ledger on PostgreSQL', () => {
       );
       expect(counts.rows[0]).toEqual({ completions: 1, transactions: 1 });
     } finally {
+      await removeFixture(fixture);
+    }
+  });
+
+  it('queues one task-completed event for the creator only on the first successful completion', async () => {
+    const fixture = await createFixture(0, 0);
+    try {
+      await client.query('UPDATE "Task" SET "createdBy" = $1 WHERE "id" = $2', [fixture.otherUserId, fixture.taskId]);
+      await client.query(
+        `INSERT INTO "PushNotificationPreference" ("id", "userId", "enabled", "taskCompleted", "updatedAt")
+         VALUES ($1, $2, true, true, now())`,
+        [randomUUID(), fixture.otherUserId],
+      );
+      const key = randomUUID();
+      await tasks.complete(fixture.taskId, fixture.userId, key);
+      await tasks.complete(fixture.taskId, fixture.userId, key);
+      const queued = await client.query('SELECT "category", "householdId", "recipientUserId" FROM "PushNotificationOutbox" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(queued.rows).toEqual([{ category: 'TASK_COMPLETED', householdId: fixture.householdId, recipientUserId: fixture.otherUserId }]);
+    } finally { await removeFixture(fixture); }
+  });
+
+  it('queues assignment notifications only for newly assigned users who opted in', async () => {
+    const fixture = await createFixture(0, 0);
+    try {
+      await client.query(
+        `INSERT INTO "PushNotificationPreference" ("id", "userId", "enabled", "taskAssigned", "updatedAt")
+         VALUES ($1, $2, true, true, now())`,
+        [randomUUID(), fixture.otherUserId],
+      );
+      const task = await tasks.create({
+        householdId: fixture.householdId,
+        title: 'Assignment event test',
+        category: 'CHORES',
+        priority: 'MEDIUM',
+        assigneeIds: [fixture.otherUserId],
+      }, fixture.userId);
+      await tasks.update(task.id, { assigneeIds: [fixture.otherUserId] }, fixture.userId);
+      const queued = await client.query('SELECT "category", "recipientUserId" FROM "PushNotificationOutbox" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(queued.rows).toEqual([{ category: 'TASK_ASSIGNED', recipientUserId: fixture.otherUserId }]);
+    } finally { await removeFixture(fixture); }
+  });
+
+  it('rolls back task completion, points, and outbox together if enqueue fails', async () => {
+    const fixture = await createFixture(25, 10);
+    const originalEnqueue = notifications.enqueue.bind(notifications);
+    try {
+      await client.query('UPDATE "Task" SET "createdBy" = $1 WHERE "id" = $2', [fixture.otherUserId, fixture.taskId]);
+      await client.query(
+        `INSERT INTO "PushNotificationPreference" ("id", "userId", "enabled", "taskCompleted", "updatedAt")
+         VALUES ($1, $2, true, true, now())`,
+        [randomUUID(), fixture.otherUserId],
+      );
+      const enqueue = vi.spyOn(notifications, 'enqueue').mockImplementation(async (...args) => {
+        await originalEnqueue(...args);
+        throw new Error('simulated enqueue failure');
+      });
+      await expect(tasks.complete(fixture.taskId, fixture.userId, randomUUID())).rejects.toThrow('simulated enqueue failure');
+      enqueue.mockRestore();
+      const task = await client.query('SELECT "status" FROM "Task" WHERE "id" = $1', [fixture.taskId]);
+      const completion = await client.query('SELECT count(*)::int AS count FROM "TaskCompletion" WHERE "taskId" = $1', [fixture.taskId]);
+      const ledger = await client.query('SELECT count(*)::int AS count FROM "PointsTransaction" WHERE "householdId" = $1', [fixture.householdId]);
+      const outbox = await client.query('SELECT count(*)::int AS count FROM "PushNotificationOutbox" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(task.rows[0].status).toBe('TODO');
+      expect(completion.rows[0].count).toBe(0);
+      expect(ledger.rows[0].count).toBe(0);
+      expect(outbox.rows[0].count).toBe(0);
+      expect(await balance(fixture)).toBe(25);
+    } finally {
+      vi.restoreAllMocks();
+      notifications.enqueue = originalEnqueue;
       await removeFixture(fixture);
     }
   });

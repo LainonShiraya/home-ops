@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PointsLedgerService } from '../points/points-ledger.service.js';
 import { TasksService } from './tasks.service.js';
 import { TaskRecurrenceService } from './task-recurrence.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -39,6 +40,7 @@ describe('TasksService', () => {
         { provide: PrismaService, useValue: prismaService },
         { provide: PointsLedgerService, useValue: pointsLedger },
         { provide: TaskRecurrenceService, useValue: { syncHousehold: vi.fn() } },
+        { provide: NotificationsService, useValue: { enqueue: vi.fn() } },
       ],
     }).compile();
     service = module.get(TasksService);
@@ -60,7 +62,7 @@ describe('TasksService', () => {
         },
       },
     } as unknown as PrismaService;
-    const isolated = new TasksService(prismaService, { } as PointsLedgerService, { syncHousehold: vi.fn() } as unknown as TaskRecurrenceService);
+    const isolated = new TasksService(prismaService, { } as PointsLedgerService, { syncHousehold: vi.fn() } as unknown as TaskRecurrenceService, { enqueue: vi.fn() } as unknown as NotificationsService);
 
     await expect(isolated.findAll('home-1', 'outsider')).rejects.toBeInstanceOf(ForbiddenException);
   });

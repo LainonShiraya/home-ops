@@ -1,0 +1,1143 @@
+[
+  {
+    "id": "table.PushNotificationDelivery",
+    "label": "Create table \"PushNotificationDelivery\"",
+    "summary": "Creates table \"PushNotificationDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PushNotificationDelivery\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PushNotificationDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PushNotificationDelivery\"",
+        "sql": "CREATE TABLE \"public\".\"PushNotificationDelivery\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"availableAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"lastErrorCode\" text,\n  \"leaseUntil\" timestamptz,\n  \"outboxId\" text NOT NULL,\n  \"sentAt\" timestamptz,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"subscriptionId\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"PushNotificationDelivery_status_check_1fa9047a\" CHECK (\"status\" IN ('PENDING', 'PROCESSING', 'SENT', 'FAILED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PushNotificationDelivery\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PushNotificationDelivery\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PushNotificationOutbox",
+    "label": "Create table \"PushNotificationOutbox\"",
+    "summary": "Creates table \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PushNotificationOutbox\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PushNotificationOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PushNotificationOutbox\"",
+        "sql": "CREATE TABLE \"public\".\"PushNotificationOutbox\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"availableAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"category\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"eventKey\" text NOT NULL,\n  \"householdId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"lastErrorCode\" text,\n  \"leaseUntil\" timestamptz,\n  \"navigationPath\" text NOT NULL,\n  \"recipientUserId\" text NOT NULL,\n  \"sentAt\" timestamptz,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"PushNotificationOutbox_category_check_5b953e69\" CHECK (\"category\" IN ('TASK_ASSIGNED', 'TASK_COMPLETED', 'REWARD_REDEEMED', 'REWARD_APPROVED', 'REWARD_REJECTED')),\n  CONSTRAINT \"PushNotificationOutbox_status_check_1fa9047a\" CHECK (\"status\" IN ('PENDING', 'PROCESSING', 'SENT', 'FAILED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PushNotificationOutbox\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PushNotificationOutbox\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PushNotificationPreference",
+    "label": "Create table \"PushNotificationPreference\"",
+    "summary": "Creates table \"PushNotificationPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PushNotificationPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PushNotificationPreference\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationPreference\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PushNotificationPreference\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PushNotificationPreference\"",
+        "sql": "CREATE TABLE \"public\".\"PushNotificationPreference\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"enabled\" bool DEFAULT false NOT NULL,\n  \"id\" text NOT NULL,\n  \"rewardApproved\" bool DEFAULT false NOT NULL,\n  \"rewardRedeemed\" bool DEFAULT false NOT NULL,\n  \"rewardRejected\" bool DEFAULT false NOT NULL,\n  \"taskAssigned\" bool DEFAULT false NOT NULL,\n  \"taskCompleted\" bool DEFAULT false NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PushNotificationPreference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationPreference\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PushNotificationPreference\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PushSubscription",
+    "label": "Create table \"PushSubscription\"",
+    "summary": "Creates table \"PushSubscription\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PushSubscription"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PushSubscription\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushSubscription\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PushSubscription\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PushSubscription\"",
+        "sql": "CREATE TABLE \"public\".\"PushSubscription\" (\n  \"auth\" text NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"disabledAt\" timestamptz,\n  \"endpoint\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"p256dh\" text NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PushSubscription\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PushSubscription\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PushSubscription\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.PushNotificationDelivery.PushNotificationDelivery_outboxId_subscriptionId_key",
+    "label": "Add unique constraint on \"PushNotificationDelivery\" (outboxId, subscriptionId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PushNotificationDelivery_outboxId_subscriptionId_key",
+        "table": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PushNotificationDelivery_outboxId_subscriptionId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationDelivery_outboxId_subscriptionId_key",
+          "public",
+          "\"public\".\"PushNotificationDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PushNotificationDelivery_outboxId_subscriptionId_key\" on \"PushNotificationDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PushNotificationDelivery_outboxId_subscriptionId_key\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationDelivery\" ADD CONSTRAINT \"PushNotificationDelivery_outboxId_subscriptionId_key\" UNIQUE (\"outboxId\", \"subscriptionId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PushNotificationDelivery_outboxId_subscriptionId_key\" exists on (outboxId, subscriptionId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PushNotificationDelivery_outboxId_subscriptionId_key",
+          "public",
+          "\"public\".\"PushNotificationDelivery\"",
+          "u",
+          "[\"outboxId\",\"subscriptionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PushNotificationOutbox.PushNotificationOutbox_eventKey_key",
+    "label": "Add unique constraint on \"PushNotificationOutbox\" (eventKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PushNotificationOutbox_eventKey_key",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PushNotificationOutbox_eventKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationOutbox_eventKey_key",
+          "public",
+          "\"public\".\"PushNotificationOutbox\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PushNotificationOutbox_eventKey_key\" on \"PushNotificationOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PushNotificationOutbox_eventKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationOutbox\" ADD CONSTRAINT \"PushNotificationOutbox_eventKey_key\" UNIQUE (\"eventKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PushNotificationOutbox_eventKey_key\" exists on (eventKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PushNotificationOutbox_eventKey_key",
+          "public",
+          "\"public\".\"PushNotificationOutbox\"",
+          "u",
+          "[\"eventKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PushNotificationPreference.PushNotificationPreference_userId_key",
+    "label": "Add unique constraint on \"PushNotificationPreference\" (userId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PushNotificationPreference_userId_key",
+        "table": "PushNotificationPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PushNotificationPreference_userId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationPreference_userId_key",
+          "public",
+          "\"public\".\"PushNotificationPreference\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PushNotificationPreference_userId_key\" on \"PushNotificationPreference\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PushNotificationPreference_userId_key\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationPreference\" ADD CONSTRAINT \"PushNotificationPreference_userId_key\" UNIQUE (\"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PushNotificationPreference_userId_key\" exists on (userId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PushNotificationPreference_userId_key",
+          "public",
+          "\"public\".\"PushNotificationPreference\"",
+          "u",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PushSubscription.PushSubscription_endpoint_key",
+    "label": "Add unique constraint on \"PushSubscription\" (endpoint)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PushSubscription_endpoint_key",
+        "table": "PushSubscription"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PushSubscription_endpoint_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushSubscription_endpoint_key",
+          "public",
+          "\"public\".\"PushSubscription\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PushSubscription_endpoint_key\" on \"PushSubscription\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PushSubscription_endpoint_key\"",
+        "sql": "ALTER TABLE \"public\".\"PushSubscription\" ADD CONSTRAINT \"PushSubscription_endpoint_key\" UNIQUE (\"endpoint\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PushSubscription_endpoint_key\" exists on (endpoint)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PushSubscription_endpoint_key",
+          "public",
+          "\"public\".\"PushSubscription\"",
+          "u",
+          "[\"endpoint\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationDelivery.PushNotificationDelivery_outboxId_idx_905f49fa",
+    "label": "Create index \"PushNotificationDelivery_outboxId_idx_905f49fa\" on \"PushNotificationDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationDelivery_outboxId_idx_905f49fa",
+        "table": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationDelivery_outboxId_idx_905f49fa\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery_outboxId_idx_905f49fa\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationDelivery_outboxId_idx_905f49fa\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationDelivery_outboxId_idx_905f49fa\"",
+        "sql": "CREATE INDEX \"PushNotificationDelivery_outboxId_idx_905f49fa\" ON \"public\".\"PushNotificationDelivery\" (\"outboxId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationDelivery_outboxId_idx_905f49fa\" exists on \"PushNotificationDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery_outboxId_idx_905f49fa\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationDelivery\"",
+          "btree",
+          "[\"outboxId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationDelivery.PushNotificationDelivery_status_availableAt_idx_98697328",
+    "label": "Create index \"PushNotificationDelivery_status_availableAt_idx_98697328\" on \"PushNotificationDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationDelivery_status_availableAt_idx_98697328",
+        "table": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationDelivery_status_availableAt_idx_98697328\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery_status_availableAt_idx_98697328\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationDelivery_status_availableAt_idx_98697328\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationDelivery_status_availableAt_idx_98697328\"",
+        "sql": "CREATE INDEX \"PushNotificationDelivery_status_availableAt_idx_98697328\" ON \"public\".\"PushNotificationDelivery\" (\"status\", \"availableAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationDelivery_status_availableAt_idx_98697328\" exists on \"PushNotificationDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery_status_availableAt_idx_98697328\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationDelivery\"",
+          "btree",
+          "[\"status\",\"availableAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationDelivery.PushNotificationDelivery_subscriptionId_idx_edbe96bf",
+    "label": "Create index \"PushNotificationDelivery_subscriptionId_idx_edbe96bf\" on \"PushNotificationDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationDelivery_subscriptionId_idx_edbe96bf",
+        "table": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationDelivery_subscriptionId_idx_edbe96bf\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery_subscriptionId_idx_edbe96bf\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationDelivery_subscriptionId_idx_edbe96bf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationDelivery_subscriptionId_idx_edbe96bf\"",
+        "sql": "CREATE INDEX \"PushNotificationDelivery_subscriptionId_idx_edbe96bf\" ON \"public\".\"PushNotificationDelivery\" (\"subscriptionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationDelivery_subscriptionId_idx_edbe96bf\" exists on \"PushNotificationDelivery\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationDelivery_subscriptionId_idx_edbe96bf\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationDelivery\"",
+          "btree",
+          "[\"subscriptionId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationOutbox.PushNotificationOutbox_householdId_idx_fb33d798",
+    "label": "Create index \"PushNotificationOutbox_householdId_idx_fb33d798\" on \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationOutbox_householdId_idx_fb33d798",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationOutbox_householdId_idx_fb33d798\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_householdId_idx_fb33d798\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationOutbox_householdId_idx_fb33d798\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationOutbox_householdId_idx_fb33d798\"",
+        "sql": "CREATE INDEX \"PushNotificationOutbox_householdId_idx_fb33d798\" ON \"public\".\"PushNotificationOutbox\" (\"householdId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationOutbox_householdId_idx_fb33d798\" exists on \"PushNotificationOutbox\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_householdId_idx_fb33d798\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationOutbox\"",
+          "btree",
+          "[\"householdId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationOutbox.PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226",
+    "label": "Create index \"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\" on \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\"",
+        "sql": "CREATE INDEX \"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\" ON \"public\".\"PushNotificationOutbox\" (\"recipientUserId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\" exists on \"PushNotificationOutbox\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationOutbox\"",
+          "btree",
+          "[\"recipientUserId\",\"createdAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationOutbox.PushNotificationOutbox_recipientUserId_idx_fd367dfa",
+    "label": "Create index \"PushNotificationOutbox_recipientUserId_idx_fd367dfa\" on \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationOutbox_recipientUserId_idx_fd367dfa",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationOutbox_recipientUserId_idx_fd367dfa\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_recipientUserId_idx_fd367dfa\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationOutbox_recipientUserId_idx_fd367dfa\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationOutbox_recipientUserId_idx_fd367dfa\"",
+        "sql": "CREATE INDEX \"PushNotificationOutbox_recipientUserId_idx_fd367dfa\" ON \"public\".\"PushNotificationOutbox\" (\"recipientUserId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationOutbox_recipientUserId_idx_fd367dfa\" exists on \"PushNotificationOutbox\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_recipientUserId_idx_fd367dfa\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationOutbox\"",
+          "btree",
+          "[\"recipientUserId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushNotificationOutbox.PushNotificationOutbox_status_availableAt_idx_98697328",
+    "label": "Create index \"PushNotificationOutbox_status_availableAt_idx_98697328\" on \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushNotificationOutbox_status_availableAt_idx_98697328",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushNotificationOutbox_status_availableAt_idx_98697328\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_status_availableAt_idx_98697328\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushNotificationOutbox_status_availableAt_idx_98697328\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushNotificationOutbox_status_availableAt_idx_98697328\"",
+        "sql": "CREATE INDEX \"PushNotificationOutbox_status_availableAt_idx_98697328\" ON \"public\".\"PushNotificationOutbox\" (\"status\", \"availableAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushNotificationOutbox_status_availableAt_idx_98697328\" exists on \"PushNotificationOutbox\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushNotificationOutbox_status_availableAt_idx_98697328\"",
+          "i",
+          "I",
+          "\"public\".\"PushNotificationOutbox\"",
+          "btree",
+          "[\"status\",\"availableAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushSubscription.PushSubscription_userId_disabledAt_idx_07b4768c",
+    "label": "Create index \"PushSubscription_userId_disabledAt_idx_07b4768c\" on \"PushSubscription\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushSubscription_userId_disabledAt_idx_07b4768c",
+        "table": "PushSubscription"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushSubscription_userId_disabledAt_idx_07b4768c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushSubscription_userId_disabledAt_idx_07b4768c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushSubscription_userId_disabledAt_idx_07b4768c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushSubscription_userId_disabledAt_idx_07b4768c\"",
+        "sql": "CREATE INDEX \"PushSubscription_userId_disabledAt_idx_07b4768c\" ON \"public\".\"PushSubscription\" (\"userId\", \"disabledAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushSubscription_userId_disabledAt_idx_07b4768c\" exists on \"PushSubscription\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushSubscription_userId_disabledAt_idx_07b4768c\"",
+          "i",
+          "I",
+          "\"public\".\"PushSubscription\"",
+          "btree",
+          "[\"userId\",\"disabledAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PushSubscription.PushSubscription_userId_idx_a489d58a",
+    "label": "Create index \"PushSubscription_userId_idx_a489d58a\" on \"PushSubscription\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PushSubscription_userId_idx_a489d58a",
+        "table": "PushSubscription"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PushSubscription_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PushSubscription_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PushSubscription_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PushSubscription_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"PushSubscription_userId_idx_a489d58a\" ON \"public\".\"PushSubscription\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PushSubscription_userId_idx_a489d58a\" exists on \"PushSubscription\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PushSubscription_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"PushSubscription\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PushNotificationDelivery.PushNotificationDelivery_outboxId_fkey",
+    "label": "Add foreign key \"PushNotificationDelivery_outboxId_fkey\" on \"PushNotificationDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PushNotificationDelivery_outboxId_fkey",
+        "table": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PushNotificationDelivery_outboxId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationDelivery_outboxId_fkey",
+          "public",
+          "\"public\".\"PushNotificationDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PushNotificationDelivery_outboxId_fkey\" on \"PushNotificationDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PushNotificationDelivery_outboxId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationDelivery\"\nADD CONSTRAINT \"PushNotificationDelivery_outboxId_fkey\"\nFOREIGN KEY (\"outboxId\")\nREFERENCES \"public\".\"PushNotificationOutbox\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PushNotificationDelivery_outboxId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PushNotificationDelivery_outboxId_fkey",
+          "public",
+          "\"public\".\"PushNotificationDelivery\"",
+          "f",
+          "[\"outboxId\"]",
+          "\"public\".\"PushNotificationOutbox\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PushNotificationDelivery.PushNotificationDelivery_subscriptionId_fkey",
+    "label": "Add foreign key \"PushNotificationDelivery_subscriptionId_fkey\" on \"PushNotificationDelivery\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PushNotificationDelivery_subscriptionId_fkey",
+        "table": "PushNotificationDelivery"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PushNotificationDelivery_subscriptionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationDelivery_subscriptionId_fkey",
+          "public",
+          "\"public\".\"PushNotificationDelivery\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PushNotificationDelivery_subscriptionId_fkey\" on \"PushNotificationDelivery\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PushNotificationDelivery_subscriptionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationDelivery\"\nADD CONSTRAINT \"PushNotificationDelivery_subscriptionId_fkey\"\nFOREIGN KEY (\"subscriptionId\")\nREFERENCES \"public\".\"PushSubscription\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PushNotificationDelivery_subscriptionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PushNotificationDelivery_subscriptionId_fkey",
+          "public",
+          "\"public\".\"PushNotificationDelivery\"",
+          "f",
+          "[\"subscriptionId\"]",
+          "\"public\".\"PushSubscription\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PushNotificationOutbox.PushNotificationOutbox_householdId_fkey",
+    "label": "Add foreign key \"PushNotificationOutbox_householdId_fkey\" on \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PushNotificationOutbox_householdId_fkey",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PushNotificationOutbox_householdId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationOutbox_householdId_fkey",
+          "public",
+          "\"public\".\"PushNotificationOutbox\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PushNotificationOutbox_householdId_fkey\" on \"PushNotificationOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PushNotificationOutbox_householdId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationOutbox\"\nADD CONSTRAINT \"PushNotificationOutbox_householdId_fkey\"\nFOREIGN KEY (\"householdId\")\nREFERENCES \"public\".\"Household\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PushNotificationOutbox_householdId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PushNotificationOutbox_householdId_fkey",
+          "public",
+          "\"public\".\"PushNotificationOutbox\"",
+          "f",
+          "[\"householdId\"]",
+          "\"public\".\"Household\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PushNotificationOutbox.PushNotificationOutbox_recipientUserId_fkey",
+    "label": "Add foreign key \"PushNotificationOutbox_recipientUserId_fkey\" on \"PushNotificationOutbox\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PushNotificationOutbox_recipientUserId_fkey",
+        "table": "PushNotificationOutbox"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PushNotificationOutbox_recipientUserId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationOutbox_recipientUserId_fkey",
+          "public",
+          "\"public\".\"PushNotificationOutbox\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PushNotificationOutbox_recipientUserId_fkey\" on \"PushNotificationOutbox\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PushNotificationOutbox_recipientUserId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationOutbox\"\nADD CONSTRAINT \"PushNotificationOutbox_recipientUserId_fkey\"\nFOREIGN KEY (\"recipientUserId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PushNotificationOutbox_recipientUserId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PushNotificationOutbox_recipientUserId_fkey",
+          "public",
+          "\"public\".\"PushNotificationOutbox\"",
+          "f",
+          "[\"recipientUserId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PushNotificationPreference.PushNotificationPreference_userId_fkey",
+    "label": "Add foreign key \"PushNotificationPreference_userId_fkey\" on \"PushNotificationPreference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PushNotificationPreference_userId_fkey",
+        "table": "PushNotificationPreference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PushNotificationPreference_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushNotificationPreference_userId_fkey",
+          "public",
+          "\"public\".\"PushNotificationPreference\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PushNotificationPreference_userId_fkey\" on \"PushNotificationPreference\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PushNotificationPreference_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PushNotificationPreference\"\nADD CONSTRAINT \"PushNotificationPreference_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PushNotificationPreference_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PushNotificationPreference_userId_fkey",
+          "public",
+          "\"public\".\"PushNotificationPreference\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PushSubscription.PushSubscription_userId_fkey",
+    "label": "Add foreign key \"PushSubscription_userId_fkey\" on \"PushSubscription\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PushSubscription_userId_fkey",
+        "table": "PushSubscription"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PushSubscription_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PushSubscription_userId_fkey",
+          "public",
+          "\"public\".\"PushSubscription\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PushSubscription_userId_fkey\" on \"PushSubscription\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PushSubscription_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PushSubscription\"\nADD CONSTRAINT \"PushSubscription_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PushSubscription_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PushSubscription_userId_fkey",
+          "public",
+          "\"public\".\"PushSubscription\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

@@ -1,15 +1,19 @@
-import { createContext } from "react";
-
-import type { Notification } from "../../types/notification";
+import { createContext } from 'react';
+import type { Notification } from '../../types/notification';
 
 export type NotificationContextValue = {
   notifications: Notification[];
-  myNotifications: Notification[];
   unreadCount: number;
-  markAsRead: (notificationId: string) => void;
-  markAllAsRead: () => void;
-  addNotification: (notification: Omit<Notification, "id" | "createdAt" | "read">) => void;
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  hasMore: boolean;
+  refresh: () => Promise<void>;
+  loadMore: () => Promise<void>;
+  markAsRead: (notificationId: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
+  remove: (notificationId: string) => Promise<void>;
+  clear: () => Promise<void>;
 };
 
-export const NotificationContext =
-  createContext<NotificationContextValue | undefined>(undefined);
+export const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);

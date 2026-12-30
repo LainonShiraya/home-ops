@@ -1,15 +1,22 @@
-export type NotificationType =
-  | "reward-redeemed"
-  | "reward-redeemed-by-me"
-  | "task-completed";
+export type NotificationCategory =
+  | 'TASK_ASSIGNED'
+  | 'TASK_COMPLETED'
+  | 'REWARD_REDEEMED'
+  | 'REWARD_APPROVED'
+  | 'REWARD_REJECTED';
 
 export type Notification = {
   id: string;
+  category: NotificationCategory;
   householdId: string;
-  userId: string;
-  type: NotificationType;
   title: string;
   message: string;
+  navigationPath: '/tasks' | '/household';
   createdAt: string;
-  read: boolean;
+  readAt: string | null;
+};
+
+export type NotificationPage = {
+  notifications: Notification[];
+  nextCursor: string | null;
 };

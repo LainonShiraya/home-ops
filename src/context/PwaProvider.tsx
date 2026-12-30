@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useAuth } from '@clerk/react';
+import { apiRequest } from '../api/apiClient';
 import { PwaContext, type PwaContextValue } from './PwaContext';
 
 type InstallChoice = { outcome: 'accepted' | 'dismissed'; platform: string };
@@ -21,6 +23,8 @@ function detectInstalled() {
 }
 
 export function PwaProvider({ children }: { children: ReactNode }) {
+  const { getToken, isLoaded: authLoaded, isSignedIn, userId } = useAuth();
+  const lastSessionToken = useRef<string | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(detectInstalled);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
@@ -57,6 +61,40 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       displayMode.removeEventListener('change', handleDisplayMode);
     };
   }, []);
+
+  useEffect(() => {
+    if (!authLoaded) return;
+    const storedUserId = localStorage.getItem('homeops.push.user');
+    const accountChanged = Boolean(isSignedIn && userId && storedUserId && storedUserId !== userId);
+    if (!isSignedIn || accountChanged) {
+      const tokenToRevoke = lastSessionToken.current;
+      lastSessionToken.current = null;
+      void (async () => {
+        try {
+          const registration = await navigator.serviceWorker?.ready;
+          const subscription = await registration?.pushManager?.getSubscription();
+          if (subscription && tokenToRevoke) {
+            await apiRequest(async () => tokenToRevoke, '/notifications/push/subscriptions', {
+              method: 'DELETE', body: JSON.stringify({ endpoint: subscription.endpoint }),
+            });
+          }
+          await subscription?.unsubscribe();
+        } catch {
+          // Local unsubscribe still limits stale delivery if the server is offline or the session expired.
+          try {
+            const registration = await navigator.serviceWorker?.ready;
+            const subscription = await registration?.pushManager?.getSubscription();
+            await subscription?.unsubscribe();
+          } catch { /* Best effort during logout. */ }
+        }
+      })();
+      localStorage.removeItem('homeops.push.user');
+    }
+    if (isSignedIn && userId) {
+      localStorage.setItem('homeops.push.user', userId);
+      void getToken().then((token) => { lastSessionToken.current = token; }).catch(() => undefined);
+    }
+  }, [authLoaded, getToken, isSignedIn, userId]);
 
   const install = useCallback(async () => {
     if (!installPrompt) return;

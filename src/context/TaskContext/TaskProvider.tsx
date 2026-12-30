@@ -5,7 +5,6 @@ import type { Task, TaskInput } from '../../types/task';
 import { getTaskPoints } from '../../utils/taskUtils';
 import { secureUuid } from '../../utils/secureUuid';
 import { useHouseholds } from '../HouseholdContext/useHouseholds';
-import { useNotifications } from '../NotificationContext/useNotifications';
 import { TaskContext } from './TaskContext';
 
 type ApiTask = Omit<Task, 'status' | 'priority' | 'repetition'> & { status: string; priority: string; repetition: string };
@@ -15,7 +14,6 @@ const toApiInput = (input: TaskInput) => ({ ...input, priority: input.priority.t
 export function TaskProvider({ children }: { children: ReactNode }) {
   const { getToken } = useAuth();
   const { activeHousehold, currentUserId, refreshPoints } = useHouseholds();
-  const { addNotification } = useNotifications();
   const [taskState, setTaskState] = useState<{ householdId: string; rows: Task[] }>();
   const tasks = useMemo(() => taskState && taskState.householdId === activeHousehold?.id ? taskState.rows : [], [activeHousehold?.id, taskState]);
   const [reload, setReload] = useState(0);
@@ -70,14 +68,11 @@ export function TaskProvider({ children }: { children: ReactNode }) {
       idempotencyKeys.current.delete(operationId);
       setReload((value) => value + 1);
       await refreshPoints();
-      if (next === 'complete' && task.createdBy !== currentUserId) {
-        addNotification({ householdId: task.householdId, userId: task.createdBy, type: 'task-completed', title: 'Zadanie ukończone', message: `Ukończono „${task.title}”.` });
-      }
     } finally {
       pendingRef.current.delete(taskId);
       setPendingTaskIds((ids) => ids.filter((id) => id !== taskId));
     }
-  }, [addNotification, currentUserId, getToken, refreshPoints, tasks]);
+  }, [getToken, refreshPoints, tasks]);
   const setChecklistCompletion = useCallback(async (taskId: string, itemId: string, completed: boolean) => {
     const previousItem = tasks.find((task) => task.id === taskId)?.checklistItems?.find((item) => item.id === itemId);
     setTaskState((state) => state ? { ...state, rows: state.rows.map((task) => task.id !== taskId ? task : {

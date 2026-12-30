@@ -21,25 +21,21 @@ body {
   min-height: 100dvh;
 }
 
-html, body {
-  overflow-x: clip;
-}
-
 .notification-panel {
   top: max(4.5rem, calc(env(safe-area-inset-top) + 3.75rem));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(90vw, 24rem, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem));
+  left: max(env(safe-area-inset-left), 0.5rem);
+  right: max(env(safe-area-inset-right), 0.5rem);
+  width: auto;
+  min-width: 0;
   max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 5.5rem);
 }
 
 @media (min-width: 640px) {
   .notification-panel {
     top: var(--notification-top);
-    right: var(--notification-right);
+    right: max(var(--notification-right), env(safe-area-inset-right), 0.5rem);
     left: auto;
-    transform: none;
-    width: 24rem;
+    width: min(24rem, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem));
     max-height: min(28rem, calc(100dvh - 2rem));
   }
 }

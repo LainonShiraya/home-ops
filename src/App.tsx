@@ -9,6 +9,7 @@ import AppLayout from "./components/layout/AppLayout";
 import AuthLayout from "./components/layout/AuthLayout";
 import FullPageLoader from "./components/layout/FullPageLoader";
 import HouseholdPage from "./pages/HouseholdPage";
+import SettingsPage from "./pages/SettingsPage";
 import PwaNotices from "./components/layout/PwaNotices";
 import { PwaProvider } from "./context/PwaProvider";
 
@@ -26,6 +27,7 @@ function AuthenticatedWorkspace() {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/household" element={<HouseholdPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/onboarding" element={<HouseholdPage />} />
         <Route path="/invitations/accept" element={<HouseholdPage />} />
       </Route>

@@ -9,6 +9,7 @@ const backend = path.join(root, 'backend');
 const args = process.argv.slice(2);
 const lanMode = args.includes('--lan');
 const httpsMode = args.includes('--https');
+const previewMode = args.includes('--preview');
 const ipArgumentIndex = args.findIndex((argument) => argument === '--ip' || argument.startsWith('--ip='));
 let manualIp;
 if (ipArgumentIndex >= 0) {
@@ -18,14 +19,16 @@ if (ipArgumentIndex >= 0) {
 }
 const unknownArgs = args.filter((argument, index) => argument !== '--lan'
   && argument !== '--https'
+  && argument !== '--preview'
   && argument !== '--ip'
   && !argument.startsWith('--ip=')
   && args[index - 1] !== '--ip');
 if (!lanMode && ipArgumentIndex >= 0) unknownArgs.push('--ip requires LAN mode');
 if (httpsMode && !lanMode) unknownArgs.push('--https requires LAN mode');
+if (previewMode && lanMode) unknownArgs.push('--preview cannot be combined with LAN mode');
 if (unknownArgs.length || (ipArgumentIndex >= 0 && !manualIp)) {
   console.error(`Unsupported dev:stack argument(s): ${unknownArgs.join(', ') || '--ip needs an address'}`);
-  console.error('Use npm run dev:stack:lan [-- --ip 192.168.1.20] or npm run dev:stack:lan:https.');
+  console.error('Use npm run dev:stack:lan [-- --ip 192.168.1.20], npm run dev:stack:lan:https, or npm run preview:stack.');
   process.exit(1);
 }
 
@@ -133,7 +136,11 @@ const children = [
     cwd: backend,
     env: backendEnv,
   }),
-  spawn(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', lanMode ? '0.0.0.0' : '127.0.0.1', '--port', '5173', '--strictPort'], {
+  spawn(process.execPath, [
+    path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'),
+    ...(previewMode ? ['preview'] : []),
+    '--host', lanMode ? '0.0.0.0' : '127.0.0.1', '--port', '5173', '--strictPort',
+  ], {
     ...common,
     cwd: root,
     env: frontendEnv,
@@ -164,6 +171,6 @@ if (lanMode) {
   console.log('- Clerk: Development instance (keys remain in local env files)');
   console.log('- Database migrations are checked but never applied by this command.');
 } else {
-  console.log('HomeOps local stack: frontend http://localhost:5173, backend http://localhost:3000');
+  console.log(`HomeOps local stack${previewMode ? ' (production build)' : ''}: frontend http://localhost:5173, backend http://localhost:3000`);
   console.log('This command does not apply database migrations.');
 }

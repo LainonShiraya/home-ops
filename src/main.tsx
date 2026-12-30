@@ -12,7 +12,39 @@ const allowedRedirectOrigins = (import.meta.env.VITE_ALLOWED_REDIRECT_ORIGINS ||
   .map((origin: string) => origin.trim())
   .filter(Boolean)
 
-createRoot(document.getElementById('root')!).render(
+function isMockServiceWorker(scriptUrl: string | undefined) {
+  if (!scriptUrl) return false
+  try {
+    return new URL(scriptUrl, window.location.origin).pathname.endsWith('/mockServiceWorker.js')
+  } catch {
+    return false
+  }
+}
+
+async function removeStaleMockServiceWorker() {
+  if (!('serviceWorker' in navigator) || import.meta.env.VITE_USE_MOCK_API === 'true') return false
+
+  const registrations = await navigator.serviceWorker.getRegistrations()
+  const staleRegistrations = registrations.filter((registration) =>
+    [registration.active, registration.waiting, registration.installing]
+      .some((worker) => isMockServiceWorker(worker?.scriptURL)),
+  )
+  const staleController = isMockServiceWorker(navigator.serviceWorker.controller?.scriptURL)
+  if (!staleRegistrations.length && !staleController) return false
+
+  await Promise.all(staleRegistrations.map((registration) => registration.unregister()))
+  const reloadKey = 'homeops.msw.cleanup-reloaded'
+  if (staleController && !sessionStorage.getItem(reloadKey)) {
+    sessionStorage.setItem(reloadKey, 'true')
+    window.location.reload()
+    return true
+  }
+  sessionStorage.removeItem(reloadKey)
+  return false
+}
+
+function renderApplication() {
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {publishableKey ? (
       <ClerkProvider
@@ -46,4 +78,9 @@ createRoot(document.getElementById('root')!).render(
       <App />
     )}
   </StrictMode>,
-)
+  )
+}
+
+void removeStaleMockServiceWorker()
+  .then((reloading) => { if (!reloading) renderApplication() })
+  .catch(() => renderApplication())

@@ -31,6 +31,7 @@ export default defineConfig({
       'db-tests/rewards.test.ts',
       'db-tests/households.test.ts',
       'db-tests/auth-identity.test.ts',
+      'db-tests/in-app-notifications.test.ts',
     ],
     fileParallelism: false,
   },

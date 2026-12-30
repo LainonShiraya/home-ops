@@ -63,6 +63,21 @@ enum TaskRecurrenceMode {
   AFTER_COMPLETION
 }
 
+enum PushNotificationCategory {
+  TASK_ASSIGNED
+  TASK_COMPLETED
+  REWARD_REDEEMED
+  REWARD_APPROVED
+  REWARD_REJECTED
+}
+
+enum PushOutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
 model User {
   id        String   @id
   clerkId   String?  @unique
@@ -84,6 +99,10 @@ model User {
   rewardRedemptions RewardRedemption[] @relation("RedemptionRequester")
   processedRedemptions RewardRedemption[] @relation("RedemptionProcessor")
   settings UserSettings?
+  pushSubscriptions PushSubscription[]
+  pushPreferences PushNotificationPreference?
+  pushOutbox PushNotificationOutbox[]
+  notifications Notification[]
   createdInvitations HouseholdInvitation[] @relation("HouseholdInvitationCreator")
   acceptedInvitations HouseholdInvitation[] @relation("HouseholdInvitationAcceptor")
 }
@@ -103,6 +122,8 @@ model Household {
   transactions PointsTransaction[]
   rewardRedemptions RewardRedemption[] @relation("RewardRedemptionHousehold")
   invitations HouseholdInvitation[]
+  pushOutbox PushNotificationOutbox[]
+  notifications Notification[]
 }
 
 model HouseholdMember {
@@ -445,6 +466,104 @@ model UserSettings {
   updatedAt          DateTime(as: string) @default(now()) @onUpdate(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model PushSubscription {
+  id        String @id
+  userId    String
+  endpoint  String @unique
+  p256dh    String
+  auth      String
+  createdAt TimestamptzString @default(now())
+  updatedAt DateTime(as: string) @onCreate(now()) @onUpdate(now())
+  disabledAt TimestamptzString?
+  deliveries PushNotificationDelivery[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, disabledAt])
+}
+
+model PushNotificationPreference {
+  id             String @id
+  userId         String @unique
+  enabled        Boolean @default(false)
+  taskAssigned   Boolean @default(false)
+  taskCompleted  Boolean @default(false)
+  rewardRedeemed Boolean @default(false)
+  rewardApproved Boolean @default(false)
+  rewardRejected Boolean @default(false)
+  createdAt      TimestamptzString @default(now())
+  updatedAt      DateTime(as: string) @onCreate(now()) @onUpdate(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushNotificationOutbox {
+  id             String @id
+  eventKey       String @unique
+  category       PushNotificationCategory
+  recipientUserId String
+  householdId    String
+  navigationPath String
+  status         PushOutboxStatus @default(PENDING)
+  attempts       Int @default(0)
+  availableAt    TimestamptzString @default(now())
+  leaseUntil     TimestamptzString?
+  sentAt         TimestamptzString?
+  lastErrorCode  String?
+  createdAt      TimestamptzString @default(now())
+  updatedAt      DateTime(as: string) @onCreate(now()) @onUpdate(now())
+
+  recipient User @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  deliveries PushNotificationDelivery[]
+
+  @@index([status, availableAt])
+  @@index([recipientUserId, createdAt])
+}
+
+model PushNotificationDelivery {
+  id             String @id
+  outboxId       String
+  subscriptionId String
+  status         PushOutboxStatus @default(PENDING)
+  attempts       Int @default(0)
+  availableAt    TimestamptzString @default(now())
+  leaseUntil     TimestamptzString?
+  sentAt         TimestamptzString?
+  lastErrorCode  String?
+  createdAt      TimestamptzString @default(now())
+  updatedAt      DateTime(as: string) @onCreate(now()) @onUpdate(now())
+
+  outbox PushNotificationOutbox @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+  subscription PushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([outboxId, subscriptionId])
+  @@index([status, availableAt])
+}
+
+model Notification {
+  id              String @id
+  eventKey        String @unique
+  category        String
+  recipientUserId String
+  householdId     String
+  title           String
+  message         String
+  navigationPath  String
+  createdAt       TimestamptzString @default(now())
+  readAt          TimestamptzString?
+  deletedAt       TimestamptzString?
+
+  recipient User @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([recipientUserId, householdId, createdAt, id], name: "Notification_user_house_created")
+  @@index([recipientUserId, householdId, readAt, createdAt], name: "Notification_user_house_read")
+  @@index([createdAt], name: "Notification_created")
+  @@check(expression: sql`"category" IN ('TASK_ASSIGNED', 'TASK_COMPLETED', 'REWARD_REDEEMED', 'REWARD_APPROVED', 'REWARD_REJECTED')`, name: "Notification_category_valid")
+  @@check(expression: sql`("category" IN ('TASK_ASSIGNED', 'TASK_COMPLETED') AND "navigationPath" = '/tasks') OR ("category" IN ('REWARD_REDEEMED', 'REWARD_APPROVED', 'REWARD_REJECTED') AND "navigationPath" = '/household')`, name: "Notification_navigation_safe")
 }
 
 model HouseholdPoints {

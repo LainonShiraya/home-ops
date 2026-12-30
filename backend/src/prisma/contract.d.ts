@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'ed818fe38e6f6e42062ef388fadccbbf7735c53f061ae94dc7f69f26ba2c08e5'>;
+  StorageHashBase<'a195105bc8c41565414f468460ce70b2f0c0d35dfc76ff81fc95749d4b06cd0c'>;
 export type ExecutionHash =
-  ExecutionHashBase<'1d4632670cf87755cbb25db510d7cdbe68794e605ad863bc59cac3269ce91cd9'>;
+  ExecutionHashBase<'ff8a2c87c726489a73f08d95b0757080a45a6c1930969797117a24cc6ae7a947'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -317,6 +317,32 @@ type FieldTypeOverrides = {
             'TASK_COMPLETION' | 'TASK_REVERSAL' | 'REWARD_REDEMPTION' | 'REWARD_REFUND';
         };
       };
+      readonly PushNotificationDelivery: {
+        readonly status: {
+          readonly output: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+          readonly input: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+        };
+      };
+      readonly PushNotificationOutbox: {
+        readonly category: {
+          readonly output:
+            | 'TASK_ASSIGNED'
+            | 'TASK_COMPLETED'
+            | 'REWARD_REDEEMED'
+            | 'REWARD_APPROVED'
+            | 'REWARD_REJECTED';
+          readonly input:
+            | 'TASK_ASSIGNED'
+            | 'TASK_COMPLETED'
+            | 'REWARD_REDEEMED'
+            | 'REWARD_APPROVED'
+            | 'REWARD_REJECTED';
+        };
+        readonly status: {
+          readonly output: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+          readonly input: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+        };
+      };
       readonly RewardRedemption: {
         readonly status: {
           readonly output: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -391,6 +417,32 @@ type ColumnTypeOverrides = {
         readonly input: 'TASK_COMPLETION' | 'TASK_REVERSAL' | 'REWARD_REDEMPTION' | 'REWARD_REFUND';
       };
     };
+    readonly PushNotificationDelivery: {
+      readonly status: {
+        readonly output: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+        readonly input: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+      };
+    };
+    readonly PushNotificationOutbox: {
+      readonly category: {
+        readonly output:
+          | 'TASK_ASSIGNED'
+          | 'TASK_COMPLETED'
+          | 'REWARD_REDEEMED'
+          | 'REWARD_APPROVED'
+          | 'REWARD_REJECTED';
+        readonly input:
+          | 'TASK_ASSIGNED'
+          | 'TASK_COMPLETED'
+          | 'REWARD_REDEEMED'
+          | 'REWARD_APPROVED'
+          | 'REWARD_REJECTED';
+      };
+      readonly status: {
+        readonly output: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+        readonly input: 'PENDING' | 'PROCESSING' | 'SENT' | 'FAILED';
+      };
+    };
     readonly RewardRedemption: {
       readonly status: {
         readonly output: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -447,7 +499,9 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Household']['updatedAt'];
     invitations: public_HouseholdInvitation[];
     members: public_HouseholdMember[];
+    notifications: public_Notification[];
     points: public_HouseholdPoints[];
+    pushOutbox: public_PushNotificationOutbox[];
     rewardRedemptions: public_RewardRedemption[];
     rewards: public_Reward[];
     taskSeries: public_TaskSeries[];
@@ -456,7 +510,9 @@ export namespace Models {
     readonly [RelationKeys]?:
       | 'invitations'
       | 'members'
+      | 'notifications'
       | 'points'
+      | 'pushOutbox'
       | 'rewardRedemptions'
       | 'rewards'
       | 'taskSeries'
@@ -535,6 +591,22 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'household' | 'member' | 'user';
   };
+  export type public_Notification = {
+    category: FieldOutputTypes['public']['Notification']['category'];
+    createdAt: FieldOutputTypes['public']['Notification']['createdAt'];
+    deletedAt: FieldOutputTypes['public']['Notification']['deletedAt'];
+    eventKey: FieldOutputTypes['public']['Notification']['eventKey'];
+    householdId: FieldOutputTypes['public']['Notification']['householdId'];
+    id: FieldOutputTypes['public']['Notification']['id'];
+    message: FieldOutputTypes['public']['Notification']['message'];
+    navigationPath: FieldOutputTypes['public']['Notification']['navigationPath'];
+    readAt: FieldOutputTypes['public']['Notification']['readAt'];
+    recipientUserId: FieldOutputTypes['public']['Notification']['recipientUserId'];
+    title: FieldOutputTypes['public']['Notification']['title'];
+    household: public_Household;
+    recipient: public_User;
+    readonly [RelationKeys]?: 'household' | 'recipient';
+  };
   export type public_PointsTransaction = {
     amount: FieldOutputTypes['public']['PointsTransaction']['amount'];
     createdAt: FieldOutputTypes['public']['PointsTransaction']['createdAt'];
@@ -555,6 +627,69 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?:
       'completion' | 'household' | 'member' | 'reversal' | 'reverses' | 'rewardRedemption' | 'user';
+  };
+  export type public_PushNotificationDelivery = {
+    attempts: FieldOutputTypes['public']['PushNotificationDelivery']['attempts'];
+    availableAt: FieldOutputTypes['public']['PushNotificationDelivery']['availableAt'];
+    createdAt: FieldOutputTypes['public']['PushNotificationDelivery']['createdAt'];
+    id: FieldOutputTypes['public']['PushNotificationDelivery']['id'];
+    lastErrorCode: FieldOutputTypes['public']['PushNotificationDelivery']['lastErrorCode'];
+    leaseUntil: FieldOutputTypes['public']['PushNotificationDelivery']['leaseUntil'];
+    outboxId: FieldOutputTypes['public']['PushNotificationDelivery']['outboxId'];
+    sentAt: FieldOutputTypes['public']['PushNotificationDelivery']['sentAt'];
+    status: FieldOutputTypes['public']['PushNotificationDelivery']['status'];
+    subscriptionId: FieldOutputTypes['public']['PushNotificationDelivery']['subscriptionId'];
+    updatedAt: FieldOutputTypes['public']['PushNotificationDelivery']['updatedAt'];
+    outbox: public_PushNotificationOutbox;
+    subscription: public_PushSubscription;
+    readonly [RelationKeys]?: 'outbox' | 'subscription';
+  };
+  export type public_PushNotificationOutbox = {
+    attempts: FieldOutputTypes['public']['PushNotificationOutbox']['attempts'];
+    availableAt: FieldOutputTypes['public']['PushNotificationOutbox']['availableAt'];
+    category: FieldOutputTypes['public']['PushNotificationOutbox']['category'];
+    createdAt: FieldOutputTypes['public']['PushNotificationOutbox']['createdAt'];
+    eventKey: FieldOutputTypes['public']['PushNotificationOutbox']['eventKey'];
+    householdId: FieldOutputTypes['public']['PushNotificationOutbox']['householdId'];
+    id: FieldOutputTypes['public']['PushNotificationOutbox']['id'];
+    lastErrorCode: FieldOutputTypes['public']['PushNotificationOutbox']['lastErrorCode'];
+    leaseUntil: FieldOutputTypes['public']['PushNotificationOutbox']['leaseUntil'];
+    navigationPath: FieldOutputTypes['public']['PushNotificationOutbox']['navigationPath'];
+    recipientUserId: FieldOutputTypes['public']['PushNotificationOutbox']['recipientUserId'];
+    sentAt: FieldOutputTypes['public']['PushNotificationOutbox']['sentAt'];
+    status: FieldOutputTypes['public']['PushNotificationOutbox']['status'];
+    updatedAt: FieldOutputTypes['public']['PushNotificationOutbox']['updatedAt'];
+    deliveries: public_PushNotificationDelivery[];
+    household: public_Household;
+    recipient: public_User;
+    readonly [RelationKeys]?: 'deliveries' | 'household' | 'recipient';
+  };
+  export type public_PushNotificationPreference = {
+    createdAt: FieldOutputTypes['public']['PushNotificationPreference']['createdAt'];
+    enabled: FieldOutputTypes['public']['PushNotificationPreference']['enabled'];
+    id: FieldOutputTypes['public']['PushNotificationPreference']['id'];
+    rewardApproved: FieldOutputTypes['public']['PushNotificationPreference']['rewardApproved'];
+    rewardRedeemed: FieldOutputTypes['public']['PushNotificationPreference']['rewardRedeemed'];
+    rewardRejected: FieldOutputTypes['public']['PushNotificationPreference']['rewardRejected'];
+    taskAssigned: FieldOutputTypes['public']['PushNotificationPreference']['taskAssigned'];
+    taskCompleted: FieldOutputTypes['public']['PushNotificationPreference']['taskCompleted'];
+    updatedAt: FieldOutputTypes['public']['PushNotificationPreference']['updatedAt'];
+    userId: FieldOutputTypes['public']['PushNotificationPreference']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
+  export type public_PushSubscription = {
+    auth: FieldOutputTypes['public']['PushSubscription']['auth'];
+    createdAt: FieldOutputTypes['public']['PushSubscription']['createdAt'];
+    disabledAt: FieldOutputTypes['public']['PushSubscription']['disabledAt'];
+    endpoint: FieldOutputTypes['public']['PushSubscription']['endpoint'];
+    id: FieldOutputTypes['public']['PushSubscription']['id'];
+    p256dh: FieldOutputTypes['public']['PushSubscription']['p256dh'];
+    updatedAt: FieldOutputTypes['public']['PushSubscription']['updatedAt'];
+    userId: FieldOutputTypes['public']['PushSubscription']['userId'];
+    deliveries: public_PushNotificationDelivery[];
+    user: public_User;
+    readonly [RelationKeys]?: 'deliveries' | 'user';
   };
   export type public_Reward = {
     archivedAt: FieldOutputTypes['public']['Reward']['archivedAt'];
@@ -759,9 +894,13 @@ export namespace Models {
     createdRewards: public_Reward[];
     createdTasks: public_Task[];
     memberships: public_HouseholdMember[];
+    notifications: public_Notification[];
     pointTransactions: public_PointsTransaction[];
     points: public_HouseholdPoints[];
     processedRedemptions: public_RewardRedemption[];
+    pushOutbox: public_PushNotificationOutbox[];
+    pushPreferences: public_PushNotificationPreference | null;
+    pushSubscriptions: public_PushSubscription[];
     reopenedTaskCompletions: public_TaskCompletion[];
     rewardRedemptions: public_RewardRedemption[];
     settings: public_UserSettings | null;
@@ -774,9 +913,13 @@ export namespace Models {
       | 'createdRewards'
       | 'createdTasks'
       | 'memberships'
+      | 'notifications'
       | 'pointTransactions'
       | 'points'
       | 'processedRedemptions'
+      | 'pushOutbox'
+      | 'pushPreferences'
+      | 'pushSubscriptions'
       | 'reopenedTaskCompletions'
       | 'rewardRedemptions'
       | 'settings';
@@ -798,7 +941,12 @@ export declare const models: {
     HouseholdInvitation: Models.public_HouseholdInvitation;
     HouseholdMember: Models.public_HouseholdMember;
     HouseholdPoints: Models.public_HouseholdPoints;
+    Notification: Models.public_Notification;
     PointsTransaction: Models.public_PointsTransaction;
+    PushNotificationDelivery: Models.public_PushNotificationDelivery;
+    PushNotificationOutbox: Models.public_PushNotificationOutbox;
+    PushNotificationPreference: Models.public_PushNotificationPreference;
+    PushSubscription: Models.public_PushSubscription;
     Reward: Models.public_Reward;
     RewardRedemption: Models.public_RewardRedemption;
     Task: Models.public_Task;
@@ -1224,6 +1372,142 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly Notification: {
+              columns: {
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly deletedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly eventKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly householdId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly message: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly navigationPath: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly readAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly recipientUserId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly title: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['eventKey'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'Notification_created_9575dbd7';
+                  readonly prefix: 'Notification_created';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_householdId_idx_fb33d798';
+                  readonly prefix: 'Notification_householdId_idx';
+                  readonly columns: readonly ['householdId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_recipientUserId_idx_fd367dfa';
+                  readonly prefix: 'Notification_recipientUserId_idx';
+                  readonly columns: readonly ['recipientUserId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_user_house_created_077bd406';
+                  readonly prefix: 'Notification_user_house_created';
+                  readonly columns: readonly ['recipientUserId', 'householdId', 'createdAt', 'id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Notification_user_house_read_2c2ee95e';
+                  readonly prefix: 'Notification_user_house_read';
+                  readonly columns: readonly [
+                    'recipientUserId',
+                    'householdId',
+                    'readAt',
+                    'createdAt',
+                  ];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Notification';
+                    readonly columns: readonly ['householdId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Household';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Notification';
+                    readonly columns: readonly ['recipientUserId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly PointsTransaction: {
               columns: {
                 readonly amount: {
@@ -1411,6 +1695,475 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'PointsTransaction';
                     readonly columns: readonly ['householdId', 'id'];
+                  };
+                },
+              ];
+            };
+            readonly PushNotificationDelivery: {
+              columns: {
+                readonly attempts: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly availableAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lastErrorCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly leaseUntil: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly outboxId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sentAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly subscriptionId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['outboxId', 'subscriptionId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'PushNotificationDelivery_outboxId_idx_905f49fa';
+                  readonly prefix: 'PushNotificationDelivery_outboxId_idx';
+                  readonly columns: readonly ['outboxId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PushNotificationDelivery_status_availableAt_idx_98697328';
+                  readonly prefix: 'PushNotificationDelivery_status_availableAt_idx';
+                  readonly columns: readonly ['status', 'availableAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PushNotificationDelivery_subscriptionId_idx_edbe96bf';
+                  readonly prefix: 'PushNotificationDelivery_subscriptionId_idx';
+                  readonly columns: readonly ['subscriptionId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushNotificationDelivery';
+                    readonly columns: readonly ['outboxId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushNotificationOutbox';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushNotificationDelivery';
+                    readonly columns: readonly ['subscriptionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushSubscription';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly PushNotificationOutbox: {
+              columns: {
+                readonly attempts: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly availableAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly eventKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly householdId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lastErrorCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly leaseUntil: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly navigationPath: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly recipientUserId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sentAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PENDING'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['eventKey'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'PushNotificationOutbox_householdId_idx_fb33d798';
+                  readonly prefix: 'PushNotificationOutbox_householdId_idx';
+                  readonly columns: readonly ['householdId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PushNotificationOutbox_recipientUserId_createdAt_idx_4f5e6226';
+                  readonly prefix: 'PushNotificationOutbox_recipientUserId_createdAt_idx';
+                  readonly columns: readonly ['recipientUserId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PushNotificationOutbox_recipientUserId_idx_fd367dfa';
+                  readonly prefix: 'PushNotificationOutbox_recipientUserId_idx';
+                  readonly columns: readonly ['recipientUserId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PushNotificationOutbox_status_availableAt_idx_98697328';
+                  readonly prefix: 'PushNotificationOutbox_status_availableAt_idx';
+                  readonly columns: readonly ['status', 'availableAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushNotificationOutbox';
+                    readonly columns: readonly ['householdId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Household';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushNotificationOutbox';
+                    readonly columns: readonly ['recipientUserId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly PushNotificationPreference: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly enabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly rewardApproved: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly rewardRedeemed: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly rewardRejected: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly taskAssigned: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly taskCompleted: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['userId'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushNotificationPreference';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly PushSubscription: {
+              columns: {
+                readonly auth: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly disabledAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly endpoint: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly p256dh: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['endpoint'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'PushSubscription_userId_disabledAt_idx_07b4768c';
+                  readonly prefix: 'PushSubscription_userId_disabledAt_idx';
+                  readonly columns: readonly ['userId', 'disabledAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'PushSubscription_userId_idx_a489d58a';
+                  readonly prefix: 'PushSubscription_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'PushSubscription';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
                   };
                 },
               ];
@@ -2868,6 +3621,20 @@ type ContractBase = Omit<
                 'REWARD_REFUND',
               ];
             };
+            readonly PushNotificationCategory: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'TASK_ASSIGNED',
+                'TASK_COMPLETED',
+                'REWARD_REDEEMED',
+                'REWARD_APPROVED',
+                'REWARD_REJECTED',
+              ];
+            };
+            readonly PushOutboxStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PENDING', 'PROCESSING', 'SENT', 'FAILED'];
+            };
             readonly RewardRedemptionStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
@@ -2912,9 +3679,29 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'HouseholdPoints';
     };
+    readonly Notification: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Notification';
+    };
     readonly PointsTransaction: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PointsTransaction';
+    };
+    readonly PushNotificationDelivery: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PushNotificationDelivery';
+    };
+    readonly PushNotificationOutbox: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PushNotificationOutbox';
+    };
+    readonly PushNotificationPreference: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PushNotificationPreference';
+    };
+    readonly PushSubscription: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PushSubscription';
     };
     readonly Reward: { readonly namespace: 'public' & NamespaceId; readonly model: 'Reward' };
     readonly RewardRedemption: {
@@ -3008,10 +3795,32 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['householdId'];
                 };
               };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['householdId'];
+                };
+              };
               readonly points: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'HouseholdPoints';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['householdId'];
+                };
+              };
+              readonly pushOutbox: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushNotificationOutbox';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -3496,6 +4305,103 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Notification: {
+            readonly fields: {
+              readonly category: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly deletedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly eventKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly householdId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly message: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly navigationPath: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly readAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly recipientUserId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly household: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Household';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly recipient: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['recipientUserId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Notification';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly category: { readonly column: 'category' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly deletedAt: { readonly column: 'deletedAt' };
+                readonly eventKey: { readonly column: 'eventKey' };
+                readonly householdId: { readonly column: 'householdId' };
+                readonly id: { readonly column: 'id' };
+                readonly message: { readonly column: 'message' };
+                readonly navigationPath: { readonly column: 'navigationPath' };
+                readonly readAt: { readonly column: 'readAt' };
+                readonly recipientUserId: { readonly column: 'recipientUserId' };
+                readonly title: { readonly column: 'title' };
+              };
+            };
+          };
           readonly PointsTransaction: {
             readonly fields: {
               readonly amount: {
@@ -3638,6 +4544,399 @@ type ContractBase = Omit<
                 readonly rewardRedemptionId: { readonly column: 'rewardRedemptionId' };
                 readonly taskCompletionId: { readonly column: 'taskCompletionId' };
                 readonly type: { readonly column: 'type' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly PushNotificationDelivery: {
+            readonly fields: {
+              readonly attempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly availableAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastErrorCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly leaseUntil: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly outboxId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sentAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly subscriptionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly outbox: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushNotificationOutbox';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['outboxId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly subscription: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushSubscription';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['subscriptionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'PushNotificationDelivery';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly attempts: { readonly column: 'attempts' };
+                readonly availableAt: { readonly column: 'availableAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly lastErrorCode: { readonly column: 'lastErrorCode' };
+                readonly leaseUntil: { readonly column: 'leaseUntil' };
+                readonly outboxId: { readonly column: 'outboxId' };
+                readonly sentAt: { readonly column: 'sentAt' };
+                readonly status: { readonly column: 'status' };
+                readonly subscriptionId: { readonly column: 'subscriptionId' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly PushNotificationOutbox: {
+            readonly fields: {
+              readonly attempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly availableAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly category: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly eventKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly householdId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastErrorCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly leaseUntil: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly navigationPath: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly recipientUserId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sentAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly deliveries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushNotificationDelivery';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['outboxId'];
+                };
+              };
+              readonly household: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Household';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['householdId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly recipient: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['recipientUserId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'PushNotificationOutbox';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly attempts: { readonly column: 'attempts' };
+                readonly availableAt: { readonly column: 'availableAt' };
+                readonly category: { readonly column: 'category' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly eventKey: { readonly column: 'eventKey' };
+                readonly householdId: { readonly column: 'householdId' };
+                readonly id: { readonly column: 'id' };
+                readonly lastErrorCode: { readonly column: 'lastErrorCode' };
+                readonly leaseUntil: { readonly column: 'leaseUntil' };
+                readonly navigationPath: { readonly column: 'navigationPath' };
+                readonly recipientUserId: { readonly column: 'recipientUserId' };
+                readonly sentAt: { readonly column: 'sentAt' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly PushNotificationPreference: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly enabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly rewardApproved: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly rewardRedeemed: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly rewardRejected: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly taskAssigned: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly taskCompleted: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'PushNotificationPreference';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly enabled: { readonly column: 'enabled' };
+                readonly id: { readonly column: 'id' };
+                readonly rewardApproved: { readonly column: 'rewardApproved' };
+                readonly rewardRedeemed: { readonly column: 'rewardRedeemed' };
+                readonly rewardRejected: { readonly column: 'rewardRejected' };
+                readonly taskAssigned: { readonly column: 'taskAssigned' };
+                readonly taskCompleted: { readonly column: 'taskCompleted' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly PushSubscription: {
+            readonly fields: {
+              readonly auth: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly disabledAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly endpoint: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly p256dh: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly deliveries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushNotificationDelivery';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['subscriptionId'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'PushSubscription';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly auth: { readonly column: 'auth' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly disabledAt: { readonly column: 'disabledAt' };
+                readonly endpoint: { readonly column: 'endpoint' };
+                readonly id: { readonly column: 'id' };
+                readonly p256dh: { readonly column: 'p256dh' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
               };
             };
@@ -4822,6 +6121,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly notifications: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Notification';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['recipientUserId'];
+                };
+              };
               readonly pointTransactions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -4853,6 +6163,40 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['processedBy'];
+                };
+              };
+              readonly pushOutbox: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushNotificationOutbox';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['recipientUserId'];
+                };
+              };
+              readonly pushPreferences: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushNotificationPreference';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly pushSubscriptions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PushSubscription';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
                 };
               };
               readonly reopenedTaskCompletions: {
@@ -4993,6 +6337,25 @@ type ContractBase = Omit<
               { readonly name: 'REWARD_REFUND'; readonly value: 'REWARD_REFUND' },
             ];
           };
+          readonly PushNotificationCategory: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'TASK_ASSIGNED'; readonly value: 'TASK_ASSIGNED' },
+              { readonly name: 'TASK_COMPLETED'; readonly value: 'TASK_COMPLETED' },
+              { readonly name: 'REWARD_REDEEMED'; readonly value: 'REWARD_REDEEMED' },
+              { readonly name: 'REWARD_APPROVED'; readonly value: 'REWARD_APPROVED' },
+              { readonly name: 'REWARD_REJECTED'; readonly value: 'REWARD_REJECTED' },
+            ];
+          };
+          readonly PushOutboxStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'PENDING'; readonly value: 'PENDING' },
+              { readonly name: 'PROCESSING'; readonly value: 'PROCESSING' },
+              { readonly name: 'SENT'; readonly value: 'SENT' },
+              { readonly name: 'FAILED'; readonly value: 'FAILED' },
+            ];
+          };
           readonly RewardRedemptionStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -5058,6 +6421,19 @@ type ContractBase = Omit<
             { readonly name: 'TASK_REVERSAL'; readonly value: 'TASK_REVERSAL' },
             { readonly name: 'REWARD_REDEMPTION'; readonly value: 'REWARD_REDEMPTION' },
             { readonly name: 'REWARD_REFUND'; readonly value: 'REWARD_REFUND' },
+          ];
+          readonly PushNotificationCategory: readonly [
+            { readonly name: 'TASK_ASSIGNED'; readonly value: 'TASK_ASSIGNED' },
+            { readonly name: 'TASK_COMPLETED'; readonly value: 'TASK_COMPLETED' },
+            { readonly name: 'REWARD_REDEEMED'; readonly value: 'REWARD_REDEEMED' },
+            { readonly name: 'REWARD_APPROVED'; readonly value: 'REWARD_APPROVED' },
+            { readonly name: 'REWARD_REJECTED'; readonly value: 'REWARD_REJECTED' },
+          ];
+          readonly PushOutboxStatus: readonly [
+            { readonly name: 'PENDING'; readonly value: 'PENDING' },
+            { readonly name: 'PROCESSING'; readonly value: 'PROCESSING' },
+            { readonly name: 'SENT'; readonly value: 'SENT' },
+            { readonly name: 'FAILED'; readonly value: 'FAILED' },
           ];
           readonly RewardRedemptionStatus: readonly [
             { readonly name: 'PENDING'; readonly value: 'PENDING' },
@@ -5132,6 +6508,42 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'HouseholdMember';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'PushNotificationDelivery';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'PushNotificationOutbox';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'PushNotificationPreference';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestamptzStringNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'PushSubscription';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

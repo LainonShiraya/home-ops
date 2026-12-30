@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useHouseholds } from '../../context/HouseholdContext/useHouseholds';
 import FullPageLoader from '../layout/FullPageLoader';
 import HouseholdModal from './HouseholdModal';
-import PwaInstallSettings from './PwaInstallSettings';
 
 export default function HouseholdEmptyState() {
   const { createHousehold, error, loading, refreshHouseholds } = useHouseholds();
@@ -50,7 +49,6 @@ export default function HouseholdEmptyState() {
           </button>
         </div>
       </div>
-      <div className="mx-auto mt-4 w-full max-w-md px-4 pb-[calc(6rem+env(safe-area-inset-bottom))]"><PwaInstallSettings /></div>
       <HouseholdModal
         isOpen={open}
         onSubmit={(name) => {

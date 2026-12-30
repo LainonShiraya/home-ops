@@ -8,6 +8,7 @@
     "dev:stack": "node scripts/dev.mjs",
     "dev:stack:lan": "node scripts/dev.mjs --lan",
     "dev:stack:lan:https": "node scripts/dev.mjs --lan --https",
+    "preview:stack": "npm run build && node scripts/dev.mjs --preview",
     "test:lan": "node --test scripts/lan-config.test.mjs",
     "test:uuid": "node --experimental-strip-types --test scripts/secure-uuid.test.mjs",
     "test:deadlines": "node --experimental-strip-types --test scripts/task-deadlines.test.mjs",

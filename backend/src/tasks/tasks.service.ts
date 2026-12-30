@@ -14,6 +14,7 @@ import { splitTaskPoints } from './task-points.js';
 import { DEFAULT_HOUSEHOLD_TIME_ZONE, assertValidTaskDeadline } from './task-deadline.js';
 import { TaskRecurrenceService, type NewRecurrenceConfig } from './task-recurrence.service.js';
 import { localDateAt } from './task-deadline.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
 export class TasksService {
@@ -21,6 +22,7 @@ export class TasksService {
     private readonly prisma: PrismaService,
     private readonly pointsLedger: PointsLedgerService,
     private readonly recurrence: TaskRecurrenceService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async findAll(householdId: string, actorId: string) {
@@ -126,6 +128,9 @@ export class TasksService {
         pointsAwardedTo,
       });
       await this.replaceAssignments(tx.orm, dto.householdId, task.id, assigneeIds);
+      for (const recipientId of assigneeIds) {
+        await this.notifications.enqueue(tx.orm, `task-assigned:${task.id}`, 'TASK_ASSIGNED', dto.householdId, recipientId, actorId);
+      }
       if (dto.checklistItems !== undefined) await this.replaceChecklistItems(tx.orm, dto.householdId, task.id, dto.checklistItems);
       if (recurrence) {
         const anchorDate = dto.dueDate ?? localDateAt(new Date(), household.timeZone);
@@ -167,6 +172,10 @@ export class TasksService {
       const assigneeIds = assignmentsChanged
         ? this.resolveAssigneeIds(requestedAssigneeIds, legacyAssigneeId)
         : undefined;
+      const assignmentChangeId = assigneeIds ? randomUUID() : undefined;
+      const priorAssignments = assignmentsChanged
+        ? await tx.orm.public.TaskAssignment.where({ householdId: task.householdId, taskId: task.id }).all()
+        : [];
       if (assigneeIds) await this.requireActiveAssignments(task.householdId, assigneeIds, tx.orm);
       if (dto.pointsAwardedTo) await this.requireActiveMember(task.householdId, dto.pointsAwardedTo, tx.orm);
 
@@ -183,7 +192,15 @@ export class TasksService {
         ...(requestedDueDate === null ? { dueTime: null } : requestedDueTime !== undefined ? { dueTime: requestedDueTime } : {}),
         ...(assigneeIds ? { assigneeId: assigneeIds[0] } : {}),
       });
-      if (assigneeIds) await this.replaceAssignments(tx.orm, task.householdId, task.id, assigneeIds);
+      if (assigneeIds) {
+        const previouslyAssigned = new Set(priorAssignments.map((assignment) => assignment.userId));
+        await this.replaceAssignments(tx.orm, task.householdId, task.id, assigneeIds);
+        for (const recipientId of assigneeIds) {
+          if (!previouslyAssigned.has(recipientId)) {
+            await this.notifications.enqueue(tx.orm, `task-assigned:${task.id}:${assignmentChangeId}`, 'TASK_ASSIGNED', task.householdId, recipientId, actorId);
+          }
+        }
+      }
       if (requestedChecklistItems !== undefined) {
         await this.replaceChecklistItems(tx.orm, task.householdId, task.id, requestedChecklistItems);
       }
@@ -235,7 +252,18 @@ export class TasksService {
               if (requestedChecklistItems !== undefined) {
                 await this.replaceChecklistItems(tx.orm, task.householdId, occurrence.id, requestedChecklistItems);
               }
-              if (templateAssigneeIds.length > 0) await this.replaceAssignments(tx.orm, task.householdId, occurrence.id, templateAssigneeIds);
+              if (templateAssigneeIds.length > 0) {
+                const oldAssignments = await tx.orm.public.TaskAssignment.where({ householdId: task.householdId, taskId: occurrence.id }).all();
+                const oldAssigneeIds = new Set(oldAssignments.map((assignment) => assignment.userId));
+                await this.replaceAssignments(tx.orm, task.householdId, occurrence.id, templateAssigneeIds);
+                if (assignmentsChanged) {
+                  for (const recipientId of templateAssigneeIds) {
+                    if (!oldAssigneeIds.has(recipientId)) {
+                      await this.notifications.enqueue(tx.orm, `task-assigned:${occurrence.id}:${assignmentChangeId}`, 'TASK_ASSIGNED', task.householdId, recipientId, actorId);
+                    }
+                  }
+                }
+              }
             }
           }
         }
@@ -352,6 +380,7 @@ export class TasksService {
         }
 
         await tx.orm.public.Task.where({ id: task.id }).updateFirst({ status: 'COMPLETED' });
+        await this.notifications.enqueue(tx.orm, `task-completed:${completion.id}`, 'TASK_COMPLETED', task.householdId, task.createdBy, actorId);
         await this.recurrence.generateAfterCompletion(tx, task.id, new Date());
         return completion;
       });

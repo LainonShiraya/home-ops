@@ -4,11 +4,14 @@ import { Client } from 'pg';
 import { PointsLedgerService } from '../src/points/points-ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { RewardsService } from '../src/rewards/rewards.service.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 
 const databaseUrl = process.env.PHASE1B1_TEST_DATABASE_URL!;
 const client = new Client({ connectionString: databaseUrl });
 const prisma = new PrismaService();
-const rewards = new RewardsService(prisma, new PointsLedgerService());
+const notifications = new NotificationsService(prisma);
+(notifications as unknown as { configured: boolean }).configured = true;
+const rewards = new RewardsService(prisma, new PointsLedgerService(), notifications);
 
 type Fixture = {
   householdId: string;
@@ -89,6 +92,11 @@ describe('reward redemptions and shared points ledger on PostgreSQL', () => {
   it('debits atomically, snapshots the historical cost, and refunds that snapshot on rejection', async () => {
     const fixture = await createFixture(30, 12);
     try {
+      await client.query(
+        `INSERT INTO "PushNotificationPreference" ("id", "userId", "enabled", "rewardRedeemed", "rewardRejected", "updatedAt")
+         VALUES ($1, $2, true, true, true, now()), ($3, $4, true, false, true, now())`,
+        [randomUUID(), fixture.ownerId, randomUUID(), fixture.requesterId],
+      );
       const key = randomUUID();
       const redemption = await rewards.redeem(fixture.rewardId, fixture.requesterId, key);
       const retry = await rewards.redeem(fixture.rewardId, fixture.requesterId, key);
@@ -98,6 +106,11 @@ describe('reward redemptions and shared points ledger on PostgreSQL', () => {
       await rewards.update(fixture.rewardId, { cost: 20 }, fixture.ownerId);
       const rejected = await rewards.reject(redemption.id, fixture.ownerId);
       expect(rejected.status).toBe('REJECTED');
+      const queued = await client.query('SELECT "category", "recipientUserId" FROM "PushNotificationOutbox" WHERE "householdId" = $1 ORDER BY "category"', [fixture.householdId]);
+      expect(queued.rows).toEqual([
+        { category: 'REWARD_REDEEMED', recipientUserId: fixture.ownerId },
+        { category: 'REWARD_REJECTED', recipientUserId: fixture.requesterId },
+      ]);
       expect(rejected.costSnapshot).toBe(12);
       expect(await currentBalance(fixture)).toBe(30);
 
@@ -116,6 +129,21 @@ describe('reward redemptions and shared points ledger on PostgreSQL', () => {
     } finally {
       await removeFixture(fixture);
     }
+  });
+
+  it('queues an approval for the requester only after the redemption is approved', async () => {
+    const fixture = await createFixture(20, 5);
+    try {
+      await client.query(
+        `INSERT INTO "PushNotificationPreference" ("id", "userId", "enabled", "rewardApproved", "updatedAt")
+         VALUES ($1, $2, true, true, now())`,
+        [randomUUID(), fixture.requesterId],
+      );
+      const redemption = await rewards.redeem(fixture.rewardId, fixture.requesterId, randomUUID());
+      await rewards.approve(redemption.id, fixture.ownerId);
+      const queued = await client.query('SELECT "category", "recipientUserId" FROM "PushNotificationOutbox" WHERE "householdId" = $1', [fixture.householdId]);
+      expect(queued.rows).toEqual([{ category: 'REWARD_APPROVED', recipientUserId: fixture.requesterId }]);
+    } finally { await removeFixture(fixture); }
   });
 
   it('keeps the debit after approval and rejects a second settlement', async () => {

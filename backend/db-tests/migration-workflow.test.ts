@@ -20,6 +20,8 @@ const taskCreatedAtDirectory = '20261229T1221_task_creation_time';
 const taskRecurrenceDirectory = '20261230T1135_recurring_task_series';
 const taskChecklistsDirectory = '20261230T1332_task_checklists';
 const taskSeriesChecklistTemplateDirectory = '20261230T1350_task_series_checklist_template';
+const pushNotificationsDirectory = '20261230T1702_push_notifications';
+const inAppNotificationsDirectory = '20261230T1845_in_app_notifications';
 const baselineHash = '234168c43301156ca3e99767672ab4bff1b9bf7f587c47efeaa29e90b3bd1f13';
 const membershipHash = 'c162919caface7f58cbedf4802ab1e0878ef6b45f459bc1ee44b4063befdbd49';
 const tasksPointsHash = '229dacd6ebacfc7e2fe69856f9935fa43753278047ce51858a6c32124b62ca5e';
@@ -32,6 +34,8 @@ const taskCreatedAtHash = '8ffdbc4e732970ca0948dd368bda5a0df281661e1e78f005fd406
 const taskRecurrenceHash = '964498e6f7ebb2a44c936a2093d574ca523e92b9d0adca9a654eea70e02ea1aa';
 const taskChecklistsHash = '5b4d6f462286495337cdc1f72f4cacd47fd31b7ff283099fb9f698fd4c2d54cf';
 const taskSeriesChecklistTemplateHash = 'ed818fe38e6f6e42062ef388fadccbbf7735c53f061ae94dc7f69f26ba2c08e5';
+const pushNotificationsHash = '4e76bfc4a2ca07be666431be18c76b697bbe8c12ac019bfe45bb3e0cdef7932e';
+const inAppNotificationsHash = 'a195105bc8c41565414f468460ce70b2f0c0d35dfc76ff81fc95749d4b06cd0c';
 const baselineSnapshotDirectory = baselineHash;
 const membershipSnapshotDirectory = membershipHash;
 const tasksPointsSnapshotDirectory = tasksPointsHash;
@@ -329,6 +333,78 @@ async function applyTaskSeriesChecklistTemplateMigration(url: string) {
   const status = parseStatus(runPrisma(['migration', 'status', '--to', 'task-series-checklist-template-test', '--json'], url));
   expect(status.state).toBe('up-to-date');
   expect(status.migrations?.find((item) => item.dirName === taskSeriesChecklistTemplateDirectory)?.status).toBe('applied');
+}
+
+async function applyPushNotificationsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'push-notifications-test'], url);
+  expectPrismaSuccess(result, 'Applying additive Web Push data migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'push-notifications-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === pushNotificationsDirectory)?.status).toBe('applied');
+}
+
+async function applyInAppNotificationsMigration(url: string) {
+  const result = runPrisma(['db', 'migrate', '--to', 'in-app-notifications-test'], url);
+  expectPrismaSuccess(result, 'Applying additive in-app notifications migration');
+  const status = parseStatus(runPrisma(['migration', 'status', '--to', 'in-app-notifications-test', '--json'], url));
+  expect(status.state).toBe('up-to-date');
+  expect(status.migrations?.find((item) => item.dirName === inAppNotificationsDirectory)?.status).toBe('applied');
+}
+
+async function expectInAppNotificationSchema(client: Client) {
+  const table = await client.query(
+    `SELECT column_name, is_nullable FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'Notification'`,
+  );
+  expect(new Set(table.rows.map((row) => row.column_name))).toEqual(new Set([
+    'id', 'eventKey', 'category', 'recipientUserId', 'householdId', 'title', 'message', 'navigationPath', 'createdAt', 'readAt', 'deletedAt',
+  ]));
+  const constraints = await client.query(
+    `SELECT conname FROM pg_constraint WHERE conrelid = 'public."Notification"'::regclass ORDER BY conname`,
+  );
+  expect(constraints.rows.map((row) => row.conname)).toEqual(expect.arrayContaining([
+    'Notification_category_valid_5b953e69', 'Notification_eventKey_key', 'Notification_householdId_fkey',
+    'Notification_navigation_safe_a37d1bf4', 'Notification_recipientUserId_fkey',
+  ]));
+  const indexes = await client.query(`SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'Notification'`);
+  expect(indexes.rows.map((row) => row.indexname)).toEqual(expect.arrayContaining([
+    'Notification_user_house_created_077bd406', 'Notification_user_house_read_2c2ee95e',
+  ]));
+  const rows = await client.query('SELECT count(*)::int AS count FROM "Notification"');
+  expect(rows.rows[0].count).toBe(0);
+}
+
+async function expectPushNotificationSchema(client: Client) {
+  const tables = await client.query(
+    `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'
+     AND table_name IN ('PushSubscription', 'PushNotificationPreference', 'PushNotificationOutbox', 'PushNotificationDelivery') ORDER BY table_name`,
+  );
+  expect(tables.rows.map((row) => row.table_name)).toEqual([
+    'PushNotificationDelivery', 'PushNotificationOutbox', 'PushNotificationPreference', 'PushSubscription',
+  ]);
+  const endpointUnique = await client.query(
+    `SELECT count(*)::int AS count FROM pg_indexes WHERE schemaname = 'public'
+       AND tablename = 'PushSubscription' AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND indexdef LIKE '%endpoint%'`,
+  );
+  expect(endpointUnique.rows[0].count).toBe(1);
+  const deliveryUnique = await client.query(
+    `SELECT count(*)::int AS count FROM pg_indexes WHERE schemaname = 'public'
+       AND tablename = 'PushNotificationDelivery' AND indexdef LIKE 'CREATE UNIQUE INDEX%' AND indexdef LIKE '%outboxId%subscriptionId%'`,
+  );
+  expect(deliveryUnique.rows[0].count).toBe(1);
+  const defaults = await client.query(
+    `SELECT column_name, column_default FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'PushNotificationPreference' AND column_name IN ('enabled', 'taskAssigned', 'taskCompleted', 'rewardRedeemed', 'rewardApproved', 'rewardRejected')`,
+  );
+  expect(defaults.rows).toHaveLength(6);
+  expect(defaults.rows.every((row) => row.column_default === 'false')).toBe(true);
+  const rows = await client.query(
+    `SELECT (SELECT count(*)::int FROM "PushSubscription") AS subscriptions,
+            (SELECT count(*)::int FROM "PushNotificationPreference") AS preferences,
+            (SELECT count(*)::int FROM "PushNotificationOutbox") AS outbox,
+            (SELECT count(*)::int FROM "PushNotificationDelivery") AS deliveries`,
+  );
+  expect(rows.rows[0]).toEqual({ subscriptions: 0, preferences: 0, outbox: 0, deliveries: 0 });
 }
 
 async function expectTaskSeriesSchema(client: Client) {
@@ -797,7 +873,9 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await cp(path.join(sourceApp, taskRecurrenceDirectory), path.join(targetApp, taskRecurrenceDirectory), { recursive: true });
     await cp(path.join(sourceApp, taskChecklistsDirectory), path.join(targetApp, taskChecklistsDirectory), { recursive: true });
     await cp(path.join(sourceApp, taskSeriesChecklistTemplateDirectory), path.join(targetApp, taskSeriesChecklistTemplateDirectory), { recursive: true });
-    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash, taskDueDateHash, taskCreatedAtHash, taskRecurrenceHash, taskChecklistsHash, taskSeriesChecklistTemplateHash]) {
+    await cp(path.join(sourceApp, pushNotificationsDirectory), path.join(targetApp, pushNotificationsDirectory), { recursive: true });
+    await cp(path.join(sourceApp, inAppNotificationsDirectory), path.join(targetApp, inAppNotificationsDirectory), { recursive: true });
+    for (const snapshot of [baselineSnapshotDirectory, membershipSnapshotDirectory, tasksPointsSnapshotDirectory, finalHash, rewardsHash, authHouseholdsHash, taskEnhancementsHash, taskDueDateHash, taskCreatedAtHash, taskRecurrenceHash, taskChecklistsHash, taskSeriesChecklistTemplateHash, pushNotificationsHash, inAppNotificationsHash]) {
       await cp(
         path.join(sourceMigrations, 'snapshots', snapshot),
         path.join(temporaryMigrationDirectory, 'snapshots', snapshot),
@@ -851,6 +929,14 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
     await writeFile(
       path.join(targetApp, 'refs', 'task-series-checklist-template-test.json'),
       JSON.stringify({ formatVersion: 1, hash: taskSeriesChecklistTemplateHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'push-notifications-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: pushNotificationsHash, invariants: [] }, null, 2),
+    );
+    await writeFile(
+      path.join(targetApp, 'refs', 'in-app-notifications-test.json'),
+      JSON.stringify({ formatVersion: 1, hash: inAppNotificationsHash, invariants: [] }, null, 2),
     );
 
     temporaryConfigPath = path.join(temporaryRoot, 'prisma.migration-test.config.ts');
@@ -945,6 +1031,8 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
       await applyTaskRecurrenceMigration(database.url);
       await applyTaskChecklistsMigration(database.url);
       await applyTaskSeriesChecklistTemplateMigration(database.url);
+      await applyPushNotificationsMigration(database.url);
+      await applyInAppNotificationsMigration(database.url);
       await withClient(database.url, async (client) => {
         await expectMembershipSchema(client);
         await expectTasksPointsSchema(client);
@@ -953,6 +1041,8 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
         await expectTaskDueDateSchema(client);
         await expectTaskSeriesSchema(client);
         await expectTaskChecklistSchema(client);
+        await expectPushNotificationSchema(client);
+        await expectInAppNotificationSchema(client);
         const checklistCount = await client.query('SELECT count(*)::int AS count FROM "TaskChecklistItem"');
       expect(checklistCount.rows[0].count).toBe(0);
       });
@@ -993,11 +1083,15 @@ describe('Prisma 8 migration workflow on isolated PostgreSQL', () => {
         await client.query('UPDATE "Task" SET "description" = $1 WHERE "id" = $2', ['Legacy note\nwith two lines', ids!.tasks[0]]);
       });
       await applyTaskSeriesChecklistTemplateMigration(database.url);
+      await applyPushNotificationsMigration(database.url);
+      await applyInAppNotificationsMigration(database.url);
       await withClient(database.url, async (client) => {
         expect(await dataSnapshotForComparison(client)).toEqual(before!);
         await expectTaskDueDateSchema(client);
         await expectTaskSeriesSchema(client);
         await expectTaskChecklistSchema(client);
+        await expectPushNotificationSchema(client);
+        await expectInAppNotificationSchema(client);
         const checklistCount = await client.query('SELECT count(*)::int AS count FROM "TaskChecklistItem"');
         expect(checklistCount.rows[0].count).toBe(2);
         const template = await client.query('SELECT s."templateDescription", s."templateSnapshot" FROM "TaskSeries" s WHERE s."templateTaskId" = $1', [ids!.tasks[0]]);

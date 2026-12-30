@@ -10,6 +10,7 @@ import { PointsLedgerService } from '../points/points-ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateRewardDto } from './dto/create-reward.dto.js';
 import { UpdateRewardDto } from './dto/update-reward.dto.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 type TerminalStatus = 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
@@ -18,6 +19,7 @@ export class RewardsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pointsLedger: PointsLedgerService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async findAll(householdId: string, actorId: string) {
@@ -124,6 +126,7 @@ export class RewardsService {
             idempotencyKey: `reward-redemption:${redemptionId}:debit`,
           });
         }
+        await this.notifications.enqueue(tx.orm, `reward-redeemed:${redemptionId}`, 'REWARD_REDEEMED', reward.householdId, reward.createdBy, actorId);
         return redemption;
       });
     } catch (error) {
@@ -212,6 +215,16 @@ export class RewardsService {
           processedAt: new Date().toISOString(),
         });
         if (!processed) throw new ConflictException('The redemption changed before it could be processed.');
+        if (status === 'APPROVED' || status === 'REJECTED') {
+          await this.notifications.enqueue(
+            tx.orm,
+            `reward-${status.toLowerCase()}:${redemption.id}`,
+            status === 'APPROVED' ? 'REWARD_APPROVED' : 'REWARD_REJECTED',
+            redemption.householdId,
+            redemption.requestedBy,
+            actorId,
+          );
+        }
         return processed;
       });
     } catch (error) {

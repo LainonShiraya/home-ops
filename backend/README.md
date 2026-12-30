@@ -96,6 +96,16 @@ The authenticated routes added in this phase are:
 | --- | --- | --- |
 | `GET` | `/auth/me` | Any signed-in user; synchronizes the verified Clerk profile |
 | `PATCH` | `/auth/settings` | Own notification mute setting |
+| `GET` | `/notifications/push/config` | Public VAPID key and server availability for the signed-in user |
+| `GET` / `PATCH` | `/notifications/push/preferences` | Read or update the signed-in user's global and category preferences |
+| `POST` / `DELETE` | `/notifications/push/subscriptions` | Register or remove the current browser device for the signed-in user |
+| `POST` | `/notifications/push/subscriptions/status` | Check current-device subscription ownership |
+| `GET` | `/notifications` | Page through the signed-in user's in-app notifications |
+| `GET` | `/notifications/unread-count` | Read the in-app unread count |
+| `PATCH` | `/notifications/:id/read` | Mark one owned visible item as read |
+| `PATCH` | `/notifications/read-all` | Mark current visible items as read |
+| `DELETE` | `/notifications/:id` | Soft-delete one owned item |
+| `DELETE` | `/notifications` | Soft-delete all of the signed-in user's items |
 | `GET` / `POST` | `/households` | List memberships / create a household and OWNER atomically |
 | `GET` | `/households/:householdId` | Active household member |
 | `GET` | `/households/:householdId/members` | Active household member |
@@ -109,7 +119,11 @@ Owners create invitations with `POST /households/:householdId/invitations`; the 
 
 Task completion/reopen and reward redemption use the existing server endpoints and `Idempotency-Key` UUIDs. The frontend refreshes balance from `/households/:householdId/points/me`; it does not calculate or persist points locally. Reward redemption can be approved/rejected by an owner/admin, or cancelled by its requester; rejection/cancellation refunds the snapshotted cost atomically.
 
+In-app notification rows are created in the existing task/reward business transaction, using the existing event recipient selection and excluding the actor and inactive members. They are independent of VAPID and Web Push opt-in. The API only exposes items for the authenticated recipient and active household memberships; requests for another user's ID return not found. User deletes are soft deletes, followed by hard deletion after 90 days. The additive Prisma 8 migration was applied to local `homeops_dev` after a separate authorization, verified backup, and before/after data comparison. Other environments still require their own reviewed migration rollout.
+
 `npm run test:db` accepts only `PHASE1B1_TEST_DATABASE_URL` pointed at a disposable loopback PostgreSQL database whose name begins `homeops_phase1b1_`. Run the migration workflow suite separately with `npm run test:migrations`; it creates its own uniquely named Docker container and disposable databases. Neither suite reads `backend/.env`.
+
+Web Push VAPID keys are optional; unset keys do not block normal HomeOps use. Generate and store them only in ignored `backend/.env`. See [../WEB_PUSH.md](../WEB_PUSH.md) for the outbox, security checks, endpoint behavior, and device testing. The push schema migration is additive and opts all existing users out by default.
 
 ## Household membership integrity
 
