@@ -61,18 +61,15 @@ function TaskModal({
     >
       <div
         className="
-          w-full
-          max-h-[calc(100dvh-2rem)] overflow-y-auto
-          rounded-t-3xl
+          flex w-full max-h-[calc(100dvh-2rem)] min-h-0 flex-col overflow-hidden
+          rounded-3xl
           bg-white
-          p-4 sm:p-6
           shadow-2xl
-
-          sm:max-w-lg
-          sm:rounded-3xl
+          md:w-[90vw]
+          lg:w-[60vw] lg:max-w-[1100px]
         "
       >
-        <div className="mb-6 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
           <h2
             id="task-modal-title"
             className="text-xl font-semibold text-slate-900"
@@ -97,11 +94,7 @@ function TaskModal({
           </button>
         </div>
 
-        <TaskForm
-          onSubmit={onSubmit}
-          onCancel={onClose}
-          initialValues={initialValues}
-        />
+        <TaskForm onSubmit={onSubmit} onCancel={onClose} initialValues={initialValues} />
       </div>
     </div>
   );

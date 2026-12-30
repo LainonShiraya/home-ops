@@ -128,8 +128,10 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
   const minDate = initialValues?.dueDate && initialValues.dueDate < todayString ? initialValues.dueDate : todayString;
 
   return (
-    <form action={formAction} className="space-y-5">
-      {formState.errors.request && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{formState.errors.request}</p>}
+    <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+      {formState.errors.request && <p role="alert" className="shrink-0 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{formState.errors.request}</p>}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-4 sm:p-6 lg:grid-cols-2">
+      <div className="min-w-0 space-y-5">
       {/* Title */}
 
       <div>
@@ -262,8 +264,11 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
           ))}
         </div>
       </div>
+      </div>
 
       {/* Assignee */}
+
+      <div className="min-w-0 space-y-5">
 
       <div>
         <label
@@ -385,10 +390,12 @@ function TaskForm({ onSubmit, onCancel, initialValues }: TaskFormProps) {
           </label>}
         </div>}
       </div>
+      </div>
+      </div>
 
       {/* Actions */}
 
-      <div className="flex gap-3 pt-2">
+      <div className="flex shrink-0 gap-3 border-t border-slate-100 bg-white p-3 sm:px-6 sm:py-4">
         <button
           type="button"
           onClick={onCancel}
