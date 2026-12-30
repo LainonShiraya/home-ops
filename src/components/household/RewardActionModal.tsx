@@ -25,7 +25,7 @@ function RewardActionModal({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">Usuń nagrodę</h2>
+          <h2 className="text-xl font-bold text-slate-900">Archiwizuj nagrodę</h2>
 
           <button
             type="button"
@@ -38,9 +38,9 @@ function RewardActionModal({
         </div>
 
         <p className="mt-4 text-sm leading-6 text-slate-500">
-          Czy na pewno chcesz usunąć nagrodę{" "}
+          Czy na pewno chcesz zarchiwizować nagrodę{" "}
           <span className="font-semibold text-slate-700">„{rewardTitle}”</span>?
-          Tej operacji nie można cofnąć.
+          Nagroda zniknie ze sklepu. Historia realizacji pozostanie dostępna.
         </p>
 
         <div className="mt-6 flex gap-3">
@@ -57,7 +57,7 @@ function RewardActionModal({
             onClick={onConfirm}
             className="flex-1 cursor-pointer rounded-xl bg-red-600 px-4 py-3 font-medium text-white hover:bg-red-700"
           >
-            Usuń
+            Archiwizuj
           </button>
         </div>
       </div>

@@ -5,12 +5,13 @@ import { secureUuid } from '../utils/secureUuid';
 import { useHouseholds } from '../context/HouseholdContext/useHouseholds';
 import type { RewardRedemption } from '../types/rewardRedemption';
 
-type ApiRedemption = { id: string; rewardId: string; householdId: string; requestedBy: string; costSnapshot: number; requestedAt: string; status: string; reward?: { title: string } };
-const mapRedemption = (row: ApiRedemption): RewardRedemption & { status: string; rewardTitle?: string } => ({ id: row.id, rewardId: row.rewardId, householdId: row.householdId, redeemedBy: row.requestedBy, cost: row.costSnapshot, redeemedAt: row.requestedAt, status: row.status, rewardTitle: row.reward?.title });
+type ApiRedemption = { id: string; rewardId: string; householdId: string; requestedBy: string; costSnapshot: number; requestedAt: string; status: string; processedBy?: string | null; reward?: { title: string; createdBy: string } };
+export type RedemptionView = RewardRedemption & { status: string; rewardTitle?: string; rewardCreatorId?: string; processedBy?: string | null };
+const mapRedemption = (row: ApiRedemption): RedemptionView => ({ id: row.id, rewardId: row.rewardId, householdId: row.householdId, redeemedBy: row.requestedBy, cost: row.costSnapshot, redeemedAt: row.requestedAt, status: row.status, rewardTitle: row.reward?.title, rewardCreatorId: row.reward?.createdBy, processedBy: row.processedBy });
 export function useRewardRedemptions() {
   const { getToken } = useAuth();
   const { activeHousehold, refreshPoints } = useHouseholds();
-  const [redemptionState, setRedemptionState] = useState<{ householdId: string; rows: (RewardRedemption & { status: string; rewardTitle?: string })[] }>();
+  const [redemptionState, setRedemptionState] = useState<{ householdId: string; rows: RedemptionView[] }>();
   const householdRedemptions = redemptionState && redemptionState.householdId === activeHousehold?.id ? redemptionState.rows : [];
   const [reload, setReload] = useState(0);
   const redemptionKeys = useRef(new Map<string, string>());

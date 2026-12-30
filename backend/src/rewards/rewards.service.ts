@@ -28,7 +28,7 @@ export class RewardsService {
 
   async create(dto: CreateRewardDto, actorId: string) {
     return this.prisma.db.transaction(async (tx) => {
-      await this.requireManager(dto.householdId, actorId, tx.orm);
+      await this.requireActiveMember(dto.householdId, actorId, tx.orm);
       return tx.orm.public.Reward.create({
         id: randomUUID(),
         householdId: dto.householdId,
@@ -45,7 +45,10 @@ export class RewardsService {
     return this.prisma.db.transaction(async (tx) => {
       const reward = await tx.orm.public.Reward.where({ id }).forUpdate().first();
       if (!reward || reward.archivedAt !== null) throw new NotFoundException('Reward not found.');
-      await this.requireManager(reward.householdId, actorId, tx.orm);
+      const member = await this.requireActiveMember(reward.householdId, actorId, tx.orm);
+      if (reward.createdBy !== actorId && member.role !== 'OWNER' && member.role !== 'ADMIN') {
+        throw new ForbiddenException('Możesz edytować tylko własne nagrody.');
+      }
       const updated = await tx.orm.public.Reward.where({ id }).updateFirst(dto);
       if (!updated) throw new NotFoundException('Reward not found.');
       return updated;
@@ -56,7 +59,10 @@ export class RewardsService {
     return this.prisma.db.transaction(async (tx) => {
       const reward = await tx.orm.public.Reward.where({ id }).forUpdate().first();
       if (!reward) throw new NotFoundException('Reward not found.');
-      await this.requireManager(reward.householdId, actorId, tx.orm);
+      const member = await this.requireActiveMember(reward.householdId, actorId, tx.orm);
+      if (reward.createdBy !== actorId && member.role !== 'OWNER' && member.role !== 'ADMIN') {
+        throw new ForbiddenException('Możesz archiwizować tylko własne nagrody.');
+      }
       if (reward.archivedAt !== null) return reward;
       const archived = await tx.orm.public.Reward.where({ id }).updateFirst({
         archivedAt: new Date().toISOString(),
@@ -85,6 +91,7 @@ export class RewardsService {
           return previous;
         }
         if (reward.archivedAt !== null) throw new NotFoundException('Reward not found.');
+        if (reward.createdBy === actorId) throw new ForbiddenException('Nie możesz kupić własnej nagrody.');
 
         const redemptionId = randomUUID();
         if (reward.cost > 0) {
@@ -129,13 +136,12 @@ export class RewardsService {
 
   async findRedemptions(householdId: string, actorId: string) {
     const member = await this.requireActiveMember(householdId, actorId);
-    const scope = member.role === 'OWNER' || member.role === 'ADMIN'
-      ? { householdId }
-      : { householdId, requestedBy: actorId };
-    return this.prisma.db.orm.public.RewardRedemption
-      .where(scope)
-      .include('reward', (reward) => reward.select('id', 'title', 'description'))
+    const rows = await this.prisma.db.orm.public.RewardRedemption
+      .where({ householdId })
+      .include('reward', (reward) => reward.select('id', 'title', 'description', 'createdBy'))
       .all();
+    if (member.role === 'OWNER' || member.role === 'ADMIN') return rows;
+    return rows.filter((row) => row.requestedBy === actorId || row.reward?.createdBy === actorId);
   }
 
   approve(id: string, actorId: string) {
@@ -157,12 +163,17 @@ export class RewardsService {
         if (!redemption) throw new NotFoundException('Reward redemption not found.');
         const member = await this.requireActiveMember(redemption.householdId, actorId, tx.orm);
         const manager = member.role === 'OWNER' || member.role === 'ADMIN';
+        const reward = await tx.orm.public.Reward.where({ householdId: redemption.householdId, id: redemption.rewardId }).first();
+        if (!reward) throw new NotFoundException('Reward not found.');
         if (status === 'CANCELLED') {
           if (actorId !== redemption.requestedBy && !manager) {
             throw new ForbiddenException('Only the requester or a household admin can cancel this redemption.');
           }
-        } else if (!manager) {
-          throw new ForbiddenException('Only a household owner or admin can process redemptions.');
+        } else {
+          if (actorId === redemption.requestedBy) throw new ForbiddenException('Nie możesz zatwierdzić ani odrzucić własnego zakupu.');
+          if (!manager && reward.createdBy !== actorId) {
+            throw new ForbiddenException('Tylko autor nagrody albo administrator może rozliczyć tę realizację.');
+          }
         }
         if (redemption.status !== 'PENDING') {
           throw new ConflictException('This redemption has already been processed.');
@@ -222,14 +233,6 @@ export class RewardsService {
       status: 'ACTIVE',
     }).forUpdate().first();
     if (!member) throw new ForbiddenException('An active household membership is required.');
-    return member;
-  }
-
-  private async requireManager(householdId: string, userId: string, orm: typeof this.prisma.db.orm) {
-    const member = await this.requireActiveMember(householdId, userId, orm);
-    if (member.role !== 'OWNER' && member.role !== 'ADMIN') {
-      throw new ForbiddenException('Only a household owner or admin can manage rewards.');
-    }
     return member;
   }
 
