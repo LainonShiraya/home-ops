@@ -9,6 +9,8 @@ import AppLayout from "./components/layout/AppLayout";
 import AuthLayout from "./components/layout/AuthLayout";
 import FullPageLoader from "./components/layout/FullPageLoader";
 import HouseholdPage from "./pages/HouseholdPage";
+import PwaNotices from "./components/layout/PwaNotices";
+import { PwaProvider } from "./context/PwaProvider";
 
 import { TaskUIProvider } from "./context/TaskUIContext/TaskUIProvider";
 import { HouseholdProvider } from "./context/HouseholdContext/HouseholdProvider";
@@ -42,15 +44,18 @@ function Protected({ children }: { children: ReactNode }) {
 
 function App() {
   const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
-  if (!publishableKey) return <main className="p-8 font-sans"><h1 className="text-xl font-bold">HomeOps configuration required</h1><p className="mt-2">Set VITE_CLERK_PUBLISHABLE_KEY in the frontend environment.</p></main>;
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/sign-in/*" element={<AuthLayout><SignIn routing="hash" signUpUrl="/sign-up" /></AuthLayout>} />
-        <Route path="/sign-up/*" element={<AuthLayout><SignUp routing="hash" signInUrl="/sign-in" /></AuthLayout>} />
-        <Route path="/*" element={<Protected><AuthenticatedWorkspace /></Protected>} />
-      </Routes>
-    </BrowserRouter>
+    <PwaProvider>
+      <PwaNotices />
+      {!publishableKey ? <main className="p-8 font-sans"><h1 className="text-xl font-bold">HomeOps configuration required</h1><p className="mt-2">Set VITE_CLERK_PUBLISHABLE_KEY in the frontend environment.</p></main> :
+        <BrowserRouter>
+          <Routes>
+            <Route path="/sign-in/*" element={<AuthLayout><SignIn routing="hash" signUpUrl="/sign-up" /></AuthLayout>} />
+            <Route path="/sign-up/*" element={<AuthLayout><SignUp routing="hash" signInUrl="/sign-in" /></AuthLayout>} />
+            <Route path="/*" element={<Protected><AuthenticatedWorkspace /></Protected>} />
+          </Routes>
+        </BrowserRouter>}
+    </PwaProvider>
   );
 }
 

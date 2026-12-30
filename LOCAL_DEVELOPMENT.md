@@ -134,59 +134,26 @@ The script prints the selected mobile frontend and API addresses. Open the **Mob
 
 Use the existing Clerk **Development** keys and issuer. Clerk documents Development instances as supporting HTTP and shared social OAuth credentials. The app supplies the LAN origin to Clerk's exact redirect-origin and backend authorized-party lists; Google continues to redirect through Clerk's configured Development OAuth connection. Clerk documents `localhost` as the standard Development host, but does not explicitly guarantee private-IP LAN origins. Therefore, Google/Clerk sign-in on an actual phone still needs a manual check. Keep token, issuer, and origin validation enabled; do not add wildcards.
 
-HTTP on a private IPv4 address is not a secure context for browser platform features. This LAN mode does not provide Service Workers, installable PWA behavior, Web Push, or other APIs that require HTTPS. For those later features, use a properly trusted HTTPS development setup or a real HTTPS deployment.
+HTTP on a private IPv4 address is not a secure context for browser platform features. This LAN mode does not provide Service Workers, installable PWA behavior, Web Push, or other APIs that require HTTPS. Use a properly trusted HTTPS development setup or a real HTTPS deployment for PWA testing. See [PWA_TESTING.md](PWA_TESTING.md).
 
-## 7. Trusted HTTPS on the local Wi-Fi network
+## 7. Optional HTTPS LAN development helper
 
-This mode serves the frontend on HTTPS at the selected private IPv4 address. Vite proxies `/api/*` to NestJS at `127.0.0.1:3000`, so the phone only needs access to TCP port `5173`; the API and PostgreSQL are not exposed to the LAN. Clerk's existing Development keys, issuer, and strict session verification stay in use. The generated certificate covers the selected IP, `localhost`, and loopback names.
+The repository retains `npm run dev:stack:lan:https` as an optional internal developer tool. It serves Vite over HTTPS on the selected LAN IPv4, proxies `/api/*` to NestJS on `127.0.0.1:3000`, and leaves PostgreSQL on `127.0.0.1:15432`. It checks the existing local database migration status but does not apply migrations. The helper requires a locally trusted certificate tool and stores its generated leaf certificate under the ignored `.certs/` directory.
 
-### One-time certificate setup on Windows
+This helper is not part of Stage 6A mobile acceptance. Android and iOS acceptance tests are deferred until the HomeOps test environment is available over public HTTPS. The project will not install mkcert or local certificates on phones for that pass. See [PWA_TESTING.md](PWA_TESTING.md).
 
-1. Install the free `mkcert` utility from its [official installation instructions](https://github.com/FiloSottile/mkcert#installation). Open a new PowerShell window if needed so `mkcert` is on `PATH`.
-2. From the repository root, create and trust a local development CA for the current Windows user:
-
-   ```powershell
-   mkcert -install
-   ```
-
-   If Windows asks, approve adding the local development CA to the current user's trusted root store. Restart the browser after the install.
-3. Keep the CA private key on this computer. Never copy or share `rootCA-key.pem`. The public `rootCA.pem` certificate is what the phones need to trust.
-4. Do not change either `.env` file. No certificate path needs to be added to `.env`; the stack script creates the IP-specific leaf certificate under the ignored `.certs/` directory.
-
-### Trust the CA on Android
-
-1. On Windows, run `mkcert -CAROOT` and copy only `rootCA.pem` from that directory to the phone using a USB cable or another private transfer method. Do not copy `rootCA-key.pem`.
-2. On Android, open **Settings → Security & privacy → More security settings → Encryption & credentials → Install a certificate → CA certificate**. Menu labels vary by manufacturer and Android version.
-3. Select `rootCA.pem`, review Android's warning, and confirm installation. Android may require a screen lock before adding a CA.
-4. Open Chrome and the HTTPS address printed by the dev script. The page should open without a certificate warning. If it does not, confirm the CA was installed and the script's IP matches the phone's URL.
-
-### Trust the CA on iPhone or iPad
-
-1. Copy only `rootCA.pem` from the directory printed by `mkcert -CAROOT` to the device (AirDrop or a private file transfer). Never transfer `rootCA-key.pem`.
-2. Open the certificate on the device and install the downloaded configuration profile in **Settings → General → VPN & Device Management**.
-3. Then open **Settings → General → About → Certificate Trust Settings** and enable full trust for the installed mkcert root certificate.
-4. Open Safari and the HTTPS address printed by the dev script. Safari should show no certificate warning.
-
-Remove the installed CA profile from a phone when it is no longer used for this local development setup. The CA is a development trust root for certificates generated on this computer.
-
-### Start HTTPS LAN mode
-
-After the one-time Windows and phone trust setup, start the already migrated local stack:
+To use the optional helper in an existing developer certificate setup, run it from the repository root:
 
 ```powershell
 npm run dev:stack:lan:https
 ```
 
-To select a specific IP assigned to a physical Wi-Fi or Ethernet adapter:
+To select an IP assigned to a physical Wi-Fi or Ethernet adapter:
 
 ```powershell
 npm run dev:stack:lan:https -- --ip 192.168.1.42
 ```
 
-Open the printed **Open on phone** HTTPS URL in Chrome (Android) or Safari (iOS). The script regenerates the leaf certificate for the selected IP and prints the address. If the IP changes, run the script again and use its new URL. Vite listens on `0.0.0.0:5173`; NestJS remains bound to `127.0.0.1:3000`; PostgreSQL remains bound to `127.0.0.1:15432`. Permit inbound TCP `5173` on the Windows **Private** network only if prompted. Do not open ports `3000` or `15432` on the firewall.
+The script prints the selected LAN URL. If the IP changes, run the script again and use its new URL. Vite listens on `0.0.0.0:5173`; NestJS remains bound to `127.0.0.1:3000`; PostgreSQL remains bound to `127.0.0.1:15432`. Permit inbound TCP `5173` on the Windows **Private** network only if prompted. Do not open ports `3000` or `15432` on the firewall.
 
-The script sets the frontend's Clerk redirect-origin allowlist and backend `CLERK_AUTHORIZED_PARTIES` to exactly `http://localhost:5173` and the selected `https://<LAN-IP>:5173`. `CLERK_ISSUER` continues to be read from the existing backend environment and is checked against the verified token issuer. Nest CORS keeps the same explicit origins; browser API traffic itself is same-origin through Vite's `/api` proxy. Clerk's SDK verifies the signed session token as before. Clerk's current Development documentation describes localhost as the typical host and shared OAuth credentials, but does not promise every private-IP HTTPS/OAuth flow; verify sign-in and return redirects manually on each phone. If Clerk declines a LAN redirect, do not disable verification or widen origins. See Clerk's [Development instances](https://clerk.com/docs/guides/development/managing-environments), [Google connection](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google), and [authorized party verification](https://clerk.com/docs/reference/backend/authenticate-request) documentation.
-
-This makes the LAN app origin a trusted secure context for later Service Worker, PWA, and Web Push work. Those features are not implemented by this mode.
-
-Clerk references: [Development instances](https://clerk.com/docs/guides/development/managing-environments), [Google social connection](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google), [redirect URLs](https://clerk.com/docs/guides/development/customize-redirect-urls).
+The script sets the frontend's Clerk redirect-origin allowlist and backend `CLERK_AUTHORIZED_PARTIES` to the local and selected LAN origins. Clerk's existing Development issuer and strict token verification remain in use. The HTTPS mode proxies API traffic same-origin through Vite. Verify Clerk sign-in manually for each developer environment; do not disable verification or widen allowed origins. Web Push is not implemented.
